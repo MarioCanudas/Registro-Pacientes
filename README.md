@@ -96,6 +96,18 @@ Una vez corriendo el servidor, puedes acceder a:
 - **Swagger UI (documentación interactiva para probar endpoints):** `http://127.0.0.1:8000/docs`
 - **ReDoc (documentación técnica):** `http://127.0.0.1:8000/redoc`
 
+### Ejecutar backend y frontend juntos
+
+Con `poe-the-poet` puedes iniciar ambos servicios en modo desarrollo:
+
+```powershell
+uv run poe run
+```
+
+Esto ejecuta simultáneamente:
+- API FastAPI: `http://127.0.0.1:8000`
+- Frontend Vite: `http://127.0.0.1:3000`
+
 ### Paso 4: Ejecutar las pruebas automatizadas
 Para correr la suite completa de pruebas (`pytest` + `mongomock`):
 

@@ -8,6 +8,7 @@ dependencies = [
     "fastapi>=0.162.2",
     "httpx>=0.28.1",
     "mongomock>=4.3.0",
+    "poethepoet>=0.49.0",
     "pydantic>=2.14.3",
     "pydantic-settings>=2.16.2",
     "pymongo>=4.19.0",
@@ -15,3 +16,12 @@ dependencies = [
     "python-dotenv>=1.2.4",
     "uvicorn[standard]>=0.54.0",
 ]
+
+[tool.poe.tasks.backend]
+cmd = "uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000"
+
+[tool.poe.tasks.frontend]
+cmd = "npm --prefix front run dev"
+
+[tool.poe.tasks.run]
+parallel = ["backend", "frontend"]
