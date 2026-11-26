@@ -1,12 +1,13 @@
 """Pruebas integrales del API REST de Registro de Pacientes con pytest."""
 
 from typing import Any
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import mongomock
 import pytest
 
 from app.db import ensure_indexes, get_collection
-from app.main import app
+from app.main import app, mount_frontend
 
 
 @pytest.fixture()
@@ -86,6 +87,19 @@ def test_health_endpoint(client: TestClient) -> None:
     assert body["status"] == "ok"
     assert body["database"] == "optaGestionDeDatos"
     assert body["collection"] == "REGISTRO-PACIENTES"
+
+
+def test_frontend_mount_serves_index(tmp_path) -> None:
+    frontend_dir = tmp_path / "dist"
+    frontend_dir.mkdir()
+    (frontend_dir / "index.html").write_text("<h1>Frontend</h1>", encoding="utf-8")
+    frontend_app = FastAPI()
+
+    mount_frontend(frontend_app, frontend_dir)
+
+    response = TestClient(frontend_app).get("/")
+    assert response.status_code == 200
+    assert response.text == "<h1>Frontend</h1>"
 
 
 def test_crear_documento_valido(client: TestClient) -> None:

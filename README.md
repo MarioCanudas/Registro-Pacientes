@@ -108,6 +108,32 @@ Esto ejecuta simultáneamente:
 - API FastAPI: `http://127.0.0.1:8000`
 - Frontend Vite: `http://127.0.0.1:3000`
 
+### Servir el frontend desde el mismo App Service que el API
+
+El API sirve `front/dist` en `/` cuando existe el directorio compilado. Las rutas `/api/v1`, `/docs` y `/health` se mantienen disponibles en el mismo dominio.
+
+Para actualizar el frontend y desplegarlo en la misma Web App, sigue la [guía de despliegue en Azure](./DESPLIEGUE_FRONTEND_AZURE.md).
+
+Desde la raíz del repositorio, compila el frontend apuntándolo al dominio del App Service:
+
+```zsh
+VITE_API_URL="https://api-macz-registro-pacientes.azurewebsites.net" \
+  npm --prefix front run build
+```
+
+Incluye el build estático en el ZIP y publícalo en la Web App existente:
+
+```zsh
+zip -r /tmp/api.zip app front/dist requirements.txt pyproject.toml uv.lock
+az webapp deploy \
+  --resource-group rg-macz-proyecto-pacientes \
+  --name api-macz-registro-pacientes \
+  --src-path /tmp/api.zip \
+  --type zip
+```
+
+La URL del frontend será `https://api-macz-registro-pacientes.azurewebsites.net/`. Al compartir origen con el API, no hace falta agregar un origen CORS para el frontend.
+
 ### Paso 4: Ejecutar las pruebas automatizadas
 Para correr la suite completa de pruebas (`pytest` + `mongomock`):
 

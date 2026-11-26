@@ -1,10 +1,12 @@
 """Punto de entrada principal de la aplicación FastAPI para Registro de Pacientes."""
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pymongo.collection import Collection
 from pymongo.errors import PyMongoError
 
@@ -82,3 +84,18 @@ def health_check(
 
 app.include_router(pacientes.router)
 app.include_router(analisis.router)
+
+
+def mount_frontend(app_instance: FastAPI, frontend_dir: Path) -> None:
+    if frontend_dir.is_dir():
+        app_instance.mount(
+            "/",
+            StaticFiles(directory=frontend_dir, html=True),
+            name="frontend",
+        )
+
+
+mount_frontend(
+    app,
+    Path(__file__).resolve().parent.parent / "front" / "dist",
+)
