@@ -11,12 +11,12 @@ import {
   ErrorState,
   LoadingState,
 } from "../components/StatusViews";
+import { IconCheck, IconPlus, IconSearch } from "../components/Icons";
 
 export default function PacientesView({
   pacienteInicialId,
   onSelectPacienteModulo,
 }) {
-  // Estados de la lista GET /api/v1/pacientes
   const [lista, setLista] = useState([]);
   const [total, setTotal] = useState(0);
   const [cargandoLista, setCargandoLista] = useState(true);
@@ -31,13 +31,11 @@ export default function PacientesView({
     limit: 20,
   });
 
-  // Estado del detalle GET /api/v1/pacientes/{id_paciente}
   const [detalle, setDetalle] = useState(null);
   const [cargandoDetalle, setCargandoDetalle] = useState(false);
   const [errorDetalle, setErrorDetalle] = useState(null);
   const [idBusqueda, setIdBusqueda] = useState(pacienteInicialId || "");
 
-  // Estado del formulario de edición PATCH /api/v1/pacientes/{id_paciente}
   const [formEditar, setFormEditar] = useState({
     nombre: "",
     fecha_nacimiento: "",
@@ -48,12 +46,11 @@ export default function PacientesView({
   const [mensaje, setMensaje] = useState(null);
   const [errorAccion, setErrorAccion] = useState(null);
 
-  // Estado del formulario POST /api/v1/tutores/{id_tutor}/pacientes
   const [mostrarFormAgregar, setMostrarFormAgregar] = useState(false);
   const [creando, setCreando] = useState(false);
   const [errorCrear, setErrorCrear] = useState(null);
   const [formNuevo, setFormNuevo] = useState({
-    id_tutor: "101",
+    id_tutor: "",
     id_paciente: "",
     nombre: "",
     fecha_nacimiento: "2022-04-10",
@@ -123,7 +120,7 @@ export default function PacientesView({
       );
       setDetalle(actualizado);
       setMensaje(
-        `Paciente #${actualizado.paciente.id_paciente} actualizado (PATCH).`
+        `Ficha del paciente #${actualizado.paciente.id_paciente} actualizada correctamente.`
       );
       await cargarPacientes();
     } catch (err) {
@@ -142,7 +139,7 @@ export default function PacientesView({
       if (detalle?.paciente?.id_paciente === idPaciente) {
         setDetalle(null);
       }
-      setMensaje(`Paciente #${idPaciente} eliminado correctamente (DELETE).`);
+      setMensaje(`Paciente #${idPaciente} eliminado correctamente.`);
       await cargarPacientes();
     } catch (err) {
       setErrorAccion(err.message);
@@ -178,7 +175,7 @@ export default function PacientesView({
         genero: creado.paciente.genero,
       });
       setMensaje(
-        `Paciente #${creado.paciente.id_paciente} agregado al tutor #${creado.id_tutor} (POST 201).`
+        `Paciente #${creado.paciente.id_paciente} agregado al expediente del tutor #${creado.id_tutor}.`
       );
       setFormNuevo((prev) => ({ ...prev, id_paciente: "", nombre: "" }));
       await cargarPacientes();
@@ -208,8 +205,8 @@ export default function PacientesView({
         <div>
           <h2>Padrón de Pacientes Pediátricos</h2>
           <p className="text-muted">
-            Consulta individual y gestión de pacientes por su llave natural{" "}
-            <code>id_paciente</code> (<code>/api/v1/pacientes</code>).
+            Consulta individual, registro y actualización de fichas pediátricas
+            del consultorio.
           </p>
         </div>
         <button
@@ -217,18 +214,23 @@ export default function PacientesView({
           className="btn btn-primary"
           onClick={() => setMostrarFormAgregar((v) => !v)}
         >
+          {!mostrarFormAgregar && <IconPlus size={16} />}
           {mostrarFormAgregar
             ? "Cerrar formulario"
-            : "+ Agregar Paciente a Tutor (POST)"}
+            : "Agregar Paciente a Tutor"}
         </button>
       </div>
 
       {mensaje && (
         <div className="alert alert-success" role="status">
-          <span>{mensaje}</span>
+          <div className="alert-content">
+            <IconCheck size={18} />
+            <span>{mensaje}</span>
+          </div>
           <button
             type="button"
             className="btn-close"
+            aria-label="Cerrar notificación"
             onClick={() => setMensaje(null)}
           >
             ×
@@ -242,14 +244,15 @@ export default function PacientesView({
         />
       )}
 
-      {/* FORMULARIO POST /api/v1/tutores/{id_tutor}/pacientes */}
+      {/* Formulario para agregar paciente a un tutor existente */}
       {mostrarFormAgregar && (
         <section className="card form-card">
           <div className="card-header">
             <div>
               <h3>Agregar Paciente a un Tutor Existente</h3>
               <p className="text-muted">
-                <code>POST /api/v1/tutores/&#123;id_tutor&#125;/pacientes</code>
+                Asocia un nuevo paciente pediátrico a un expediente familiar ya
+                registrado.
               </p>
             </div>
           </div>
@@ -258,7 +261,7 @@ export default function PacientesView({
 
           <form onSubmit={handleAgregarPaciente} className="form-grid">
             <div className="form-field">
-              <label htmlFor="add-pac-tutor">ID del Tutor Existente *</label>
+              <label htmlFor="add-pac-tutor">Número de Tutor *</label>
               <input
                 id="add-pac-tutor"
                 type="number"
@@ -271,7 +274,7 @@ export default function PacientesView({
               />
             </div>
             <div className="form-field">
-              <label htmlFor="add-pac-id">Nuevo ID Paciente (único ≥ 1) *</label>
+              <label htmlFor="add-pac-id">Número de Paciente *</label>
               <input
                 id="add-pac-id"
                 type="number"
@@ -298,7 +301,7 @@ export default function PacientesView({
               />
             </div>
             <div className="form-field">
-              <label htmlFor="add-pac-fnac">Fecha Nacimiento (AAAA-MM-DD) *</label>
+              <label htmlFor="add-pac-fnac">Fecha de Nacimiento *</label>
               <input
                 id="add-pac-fnac"
                 type="date"
@@ -313,7 +316,7 @@ export default function PacientesView({
               />
             </div>
             <div className="form-field">
-              <label htmlFor="add-pac-edad">Edad (0 - 120) *</label>
+              <label htmlFor="add-pac-edad">Edad (años) *</label>
               <input
                 id="add-pac-edad"
                 type="number"
@@ -345,28 +348,34 @@ export default function PacientesView({
                 className="btn btn-primary"
                 disabled={creando}
               >
-                {creando ? "Registrando..." : "Registrar Paciente (POST)"}
+                {creando ? "Registrando..." : "Registrar Paciente"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => setMostrarFormAgregar(false)}
+              >
+                Cancelar
               </button>
             </div>
           </form>
         </section>
       )}
 
-      {/* TABLA Y FILTROS GET /api/v1/pacientes */}
+      {/* Tabla y filtros */}
       <section className="card">
         <div className="card-header">
           <div>
             <h3>Lista de Pacientes</h3>
             <p className="text-muted">
-              <code>GET /api/v1/pacientes</code> — Total encontrados:{" "}
-              <strong>{total}</strong>
+              Total encontrados: <strong>{total}</strong>
             </p>
           </div>
           <div className="direct-lookup">
             <input
               type="number"
               min="1"
-              placeholder="Buscar id_paciente..."
+              placeholder="Buscar por No. paciente..."
               value={idBusqueda}
               onChange={(e) => setIdBusqueda(e.target.value)}
             />
@@ -375,7 +384,8 @@ export default function PacientesView({
               className="btn btn-outline"
               onClick={() => verDetalle(idBusqueda)}
             >
-              Consultar ID
+              <IconSearch size={15} />
+              Consultar
             </button>
           </div>
         </div>
@@ -409,8 +419,8 @@ export default function PacientesView({
               }
             >
               <option value="">Todos</option>
-              <option value="M">M</option>
-              <option value="F">F</option>
+              <option value="M">Masculino (M)</option>
+              <option value="F">Femenino (F)</option>
             </select>
           </div>
           <div className="filter-group">
@@ -454,7 +464,7 @@ export default function PacientesView({
         </form>
 
         {cargandoLista ? (
-          <LoadingState mensaje="Cargando lista de pacientes (GET /api/v1/pacientes)..." />
+          <LoadingState mensaje="Cargando padrón de pacientes..." />
         ) : errorLista ? (
           <ErrorState
             mensaje={errorLista}
@@ -472,13 +482,13 @@ export default function PacientesView({
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>ID Paciente</th>
+                  <th>Paciente</th>
                   <th>Nombre</th>
                   <th>Nacimiento</th>
                   <th>Edad</th>
                   <th>Género</th>
                   <th>Tutor Responsable</th>
-                  <th>Consultas / Cirugías</th>
+                  <th>Historial</th>
                   <th>Acciones</th>
                 </tr>
               </thead>
@@ -488,29 +498,37 @@ export default function PacientesView({
                   return (
                     <tr key={p.id_paciente}>
                       <td>
-                        <strong>#{p.id_paciente}</strong>
+                        <span className="id-chip">#{p.id_paciente}</span>
                       </td>
-                      <td>{p.nombre}</td>
+                      <td className="cell-strong">{p.nombre}</td>
                       <td>{p.fecha_nacimiento}</td>
-                      <td>{p.edad} años</td>
                       <td>
-                        <span className="badge badge-neutral">{p.genero}</span>
+                        {p.edad} {p.edad === 1 ? "año" : "años"}
+                      </td>
+                      <td>
+                        <span
+                          className={`badge ${
+                            p.genero === "F" ? "badge-rose" : "badge-sky"
+                          }`}
+                        >
+                          {p.genero === "F" ? "Femenino" : "Masculino"}
+                        </span>
                       </td>
                       <td>
                         #{item.id_tutor} — {item.tutor}
                       </td>
                       <td>
-                        {(p.consultas || []).length} cons. /{" "}
+                        {(p.consultas || []).length} cons. ·{" "}
                         {(p.cirugias || []).length} cir.
                       </td>
                       <td>
                         <div className="row-actions">
                           <button
                             type="button"
-                            className="btn btn-sm btn-primary"
+                            className="btn btn-sm btn-soft-primary"
                             onClick={() => verDetalle(p.id_paciente)}
                           >
-                            Detalle / Editar
+                            Ficha / Editar
                           </button>
                           <button
                             type="button"
@@ -539,7 +557,7 @@ export default function PacientesView({
         )}
       </section>
 
-      {/* DETALLE Y EDICIÓN GET / PATCH / DELETE /api/v1/pacientes/{id_paciente} */}
+      {/* Detalle y edición de ficha */}
       {(cargandoDetalle || errorDetalle || detalle) && (
         <section className="card detail-card">
           <div className="card-header">
@@ -549,7 +567,8 @@ export default function PacientesView({
                 {detalle ? `#${detalle.paciente.id_paciente}` : ""}
               </h3>
               <p className="text-muted">
-                <code>GET / PATCH / DELETE /api/v1/pacientes/&#123;id_paciente&#125;</code>
+                Actualiza los datos generales o navega directamente a sus
+                consultas y cirugías.
               </p>
             </div>
             {detalle && (
@@ -573,8 +592,11 @@ export default function PacientesView({
           ) : (
             detalle && (
               <div>
-                <p className="text-muted" style={{ marginBottom: "1rem" }}>
-                  Tutor responsable: <strong>#{detalle.id_tutor} — {detalle.tutor}</strong>
+                <p className="detail-meta">
+                  Tutor responsable:{" "}
+                  <strong>
+                    #{detalle.id_tutor} — {detalle.tutor}
+                  </strong>
                 </p>
 
                 <form onSubmit={handleActualizarPaciente} className="form-grid">
@@ -591,7 +613,7 @@ export default function PacientesView({
                     />
                   </div>
                   <div className="form-field">
-                    <label htmlFor="ed-pac-fnac">Fecha Nacimiento *</label>
+                    <label htmlFor="ed-pac-fnac">Fecha de Nacimiento *</label>
                     <input
                       id="ed-pac-fnac"
                       type="date"
@@ -606,7 +628,7 @@ export default function PacientesView({
                     />
                   </div>
                   <div className="form-field">
-                    <label htmlFor="ed-pac-edad">Edad *</label>
+                    <label htmlFor="ed-pac-edad">Edad (años) *</label>
                     <input
                       id="ed-pac-edad"
                       type="number"
@@ -628,8 +650,8 @@ export default function PacientesView({
                         setFormEditar({ ...formEditar, genero: e.target.value })
                       }
                     >
-                      <option value="F">F</option>
-                      <option value="M">M</option>
+                      <option value="F">Femenino (F)</option>
+                      <option value="M">Masculino (M)</option>
                     </select>
                   </div>
                   <div className="form-actions form-span-3">
@@ -638,7 +660,7 @@ export default function PacientesView({
                       className="btn btn-primary"
                       disabled={guardando}
                     >
-                      Guardar Cambios (PATCH)
+                      Guardar Cambios
                     </button>
                     <button
                       type="button"
@@ -674,7 +696,7 @@ export default function PacientesView({
                         handleEliminarPaciente(detalle.paciente.id_paciente)
                       }
                     >
-                      Eliminar Paciente (DELETE)
+                      Eliminar Paciente
                     </button>
                   </div>
                 </form>

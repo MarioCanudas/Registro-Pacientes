@@ -12,23 +12,21 @@ import {
   LoadingState,
   TimeSeriesChart,
 } from "../components/StatusViews";
+import { IconCheck, IconPlus } from "../components/Icons";
 
 export default function CirugiasView({ pacienteInicialId }) {
   const [pacientesOpciones, setPacientesOpciones] = useState([]);
   const [idPacienteActivo, setIdPacienteActivo] = useState(
-    pacienteInicialId ? String(pacienteInicialId) : "5001"
+    pacienteInicialId ? String(pacienteInicialId) : ""
   );
 
-  // Estados de GET /api/v1/pacientes/{id_paciente}/cirugias
   const [cirugias, setCirugias] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
 
-  // Filtros de tabla
   const [filtroTipo, setFiltroTipo] = useState("");
   const [filtroAnestesia, setFiltroAnestesia] = useState("");
 
-  // Detalle y edición PATCH /api/v1/pacientes/{id_paciente}/cirugias/{id_cirugia}
   const [cirugiaSeleccionada, setCirugiaSeleccionada] = useState(null);
   const [formEditar, setFormEditar] = useState({
     fecha: "",
@@ -42,7 +40,6 @@ export default function CirugiasView({ pacienteInicialId }) {
     descuento: "",
   });
 
-  // Formulario POST /api/v1/pacientes/{id_paciente}/cirugias
   const [mostrarFormCrear, setMostrarFormCrear] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState(null);
@@ -60,17 +57,12 @@ export default function CirugiasView({ pacienteInicialId }) {
     descuento: "",
   });
 
-  const cargarCatalogoPacientes = async () => {
-    try {
-      const res = await listarPacientes({ skip: 0, limit: 100 });
-      setPacientesOpciones(res.items || []);
-    } catch {
-      // Silencioso
-    }
-  };
-
   const cargarCirugiasPaciente = async (idPac = idPacienteActivo) => {
-    if (!idPac) return;
+    if (!idPac) {
+      setCirugias([]);
+      setCargando(false);
+      return;
+    }
     setCargando(true);
     setError(null);
     setCirugiaSeleccionada(null);
@@ -88,16 +80,43 @@ export default function CirugiasView({ pacienteInicialId }) {
   };
 
   useEffect(() => {
-    cargarCatalogoPacientes();
-  }, []);
+    let activo = true;
+    const inicializar = async () => {
+      setCargando(true);
+      setError(null);
+      try {
+        const res = await listarPacientes({ skip: 0, limit: 100 });
+        if (!activo) return;
+        const items = res.items || [];
+        setPacientesOpciones(items);
 
-  useEffect(() => {
-    if (pacienteInicialId) {
-      setIdPacienteActivo(String(pacienteInicialId));
-      cargarCirugiasPaciente(String(pacienteInicialId));
-    } else {
-      cargarCirugiasPaciente(idPacienteActivo);
-    }
+        const objetivo = pacienteInicialId
+          ? String(pacienteInicialId)
+          : items.length > 0
+          ? String(items[0].paciente.id_paciente)
+          : "";
+
+        setIdPacienteActivo(objetivo);
+        if (objetivo) {
+          await cargarCirugiasPaciente(objetivo);
+        } else {
+          setCirugias([]);
+          setCargando(false);
+        }
+      } catch (err) {
+        if (!activo) return;
+        setPacientesOpciones([]);
+        setCirugias([]);
+        setError(
+          err.message || "No se pudo cargar la lista de pacientes."
+        );
+        setCargando(false);
+      }
+    };
+    inicializar();
+    return () => {
+      activo = false;
+    };
   }, [pacienteInicialId]);
 
   const seleccionarCirugia = (cir) => {
@@ -144,7 +163,7 @@ export default function CirugiasView({ pacienteInicialId }) {
       await agregarCirugia(Number(idPacienteActivo), payload);
       setMostrarFormCrear(false);
       setMensaje(
-        `Cirugía #${payload.id_cirugia} registrada para el paciente #${idPacienteActivo} (POST 201).`
+        `Cirugía #${payload.id_cirugia} registrada para el paciente #${idPacienteActivo}.`
       );
       setFormNueva((prev) => ({
         ...prev,
@@ -188,7 +207,7 @@ export default function CirugiasView({ pacienteInicialId }) {
         payload
       );
       setMensaje(
-        `Cirugía #${cirugiaSeleccionada.id_cirugia} actualizada correctamente (PATCH).`
+        `Cirugía #${cirugiaSeleccionada.id_cirugia} actualizada correctamente.`
       );
       await cargarCirugiasPaciente(idPacienteActivo);
     } catch (err) {
@@ -207,7 +226,7 @@ export default function CirugiasView({ pacienteInicialId }) {
       if (cirugiaSeleccionada?.id_cirugia === idCirugia) {
         setCirugiaSeleccionada(null);
       }
-      setMensaje(`Cirugía #${idCirugia} eliminada (DELETE 204).`);
+      setMensaje(`Cirugía #${idCirugia} eliminada correctamente.`);
       await cargarCirugiasPaciente(idPacienteActivo);
     } catch (err) {
       setErrorAccion(err.message);
@@ -239,9 +258,8 @@ export default function CirugiasView({ pacienteInicialId }) {
         <div>
           <h2>Registro de Cirugías</h2>
           <p className="text-muted">
-            Control de intervenciones quirúrgicas, anestesia y pagos por
-            paciente (
-            <code>/api/v1/pacientes/&#123;id_paciente&#125;/cirugias</code>).
+            Control de intervenciones quirúrgicas, anestesia, especialista
+            responsable y pagos por paciente.
           </p>
         </div>
         <button
@@ -249,7 +267,8 @@ export default function CirugiasView({ pacienteInicialId }) {
           className="btn btn-primary"
           onClick={() => setMostrarFormCrear((v) => !v)}
         >
-          {mostrarFormCrear ? "Cerrar formulario" : "+ Registrar Cirugía (POST)"}
+          {!mostrarFormCrear && <IconPlus size={16} />}
+          {mostrarFormCrear ? "Cerrar formulario" : "Registrar Cirugía"}
         </button>
       </div>
 
@@ -266,19 +285,23 @@ export default function CirugiasView({ pacienteInicialId }) {
                 cargarCirugiasPaciente(e.target.value);
               }}
             >
-              {pacientesOpciones.map((item) => (
-                <option
-                  key={item.paciente.id_paciente}
-                  value={item.paciente.id_paciente}
-                >
-                  #{item.paciente.id_paciente} — {item.paciente.nombre} (Tutor:{" "}
-                  {item.tutor})
-                </option>
-              ))}
+              {pacientesOpciones.length === 0 ? (
+                <option value="">Sin pacientes disponibles</option>
+              ) : (
+                pacientesOpciones.map((item) => (
+                  <option
+                    key={item.paciente.id_paciente}
+                    value={item.paciente.id_paciente}
+                  >
+                    #{item.paciente.id_paciente} — {item.paciente.nombre} (Tutor:{" "}
+                    {item.tutor})
+                  </option>
+                ))
+              )}
             </select>
           </div>
           <div className="filter-group">
-            <label htmlFor="inp-pac-cirugias">ID Paciente</label>
+            <label htmlFor="inp-pac-cirugias">No. de Paciente</label>
             <input
               id="inp-pac-cirugias"
               type="number"
@@ -301,10 +324,14 @@ export default function CirugiasView({ pacienteInicialId }) {
 
       {mensaje && (
         <div className="alert alert-success" role="status">
-          <span>{mensaje}</span>
+          <div className="alert-content">
+            <IconCheck size={18} />
+            <span>{mensaje}</span>
+          </div>
           <button
             type="button"
             className="btn-close"
+            aria-label="Cerrar notificación"
             onClick={() => setMensaje(null)}
           >
             ×
@@ -318,21 +345,22 @@ export default function CirugiasView({ pacienteInicialId }) {
         />
       )}
 
-      {/* FORMULARIO POST /api/v1/pacientes/{id_paciente}/cirugias */}
+      {/* Formulario de nueva cirugía */}
       {mostrarFormCrear && (
         <section className="card form-card">
           <div className="card-header">
             <div>
               <h3>Registrar Nueva Cirugía — Paciente #{idPacienteActivo}</h3>
               <p className="text-muted">
-                <code>POST /api/v1/pacientes/{idPacienteActivo}/cirugias</code>
+                Documenta el procedimiento quirúrgico, uso de anestesia y datos
+                de facturación.
               </p>
             </div>
           </div>
 
           <form onSubmit={handleCrearCirugia} className="form-grid">
             <div className="form-field">
-              <label htmlFor="nq-id">ID Cirugía (id_cirugia ≥ 1) *</label>
+              <label htmlFor="nq-id">Número de Cirugía *</label>
               <input
                 id="nq-id"
                 type="number"
@@ -346,7 +374,7 @@ export default function CirugiasView({ pacienteInicialId }) {
               />
             </div>
             <div className="form-field">
-              <label htmlFor="nq-fecha">Fecha (AAAA-MM-DD) *</label>
+              <label htmlFor="nq-fecha">Fecha de Intervención *</label>
               <input
                 id="nq-fecha"
                 type="date"
@@ -371,9 +399,7 @@ export default function CirugiasView({ pacienteInicialId }) {
               />
             </div>
             <div className="form-field">
-              <label htmlFor="nq-anes-doc">
-                Anestesiólogo (opcional / null)
-              </label>
+              <label htmlFor="nq-anes-doc">Anestesiólogo (opcional)</label>
               <input
                 id="nq-anes-doc"
                 type="text"
@@ -395,8 +421,8 @@ export default function CirugiasView({ pacienteInicialId }) {
                 }
               />
             </div>
-            <div className="form-field">
-              <label className="checkbox-inline" style={{ marginTop: "1.6rem" }}>
+            <div className="form-field form-checkbox-align">
+              <label className="checkbox-inline">
                 <input
                   type="checkbox"
                   checked={formNueva.anestesia}
@@ -408,7 +434,7 @@ export default function CirugiasView({ pacienteInicialId }) {
               </label>
             </div>
             <div className="form-field">
-              <label htmlFor="nq-cant">Pago: Cantidad (&gt; 0) *</label>
+              <label htmlFor="nq-cant">Monto del Pago *</label>
               <input
                 id="nq-cant"
                 type="number"
@@ -430,9 +456,9 @@ export default function CirugiasView({ pacienteInicialId }) {
                   setFormNueva({ ...formNueva, forma_pago: e.target.value })
                 }
               >
-                <option value="efectivo">efectivo</option>
-                <option value="tarjeta">tarjeta</option>
-                <option value="transferencia">transferencia</option>
+                <option value="efectivo">Efectivo</option>
+                <option value="tarjeta">Tarjeta</option>
+                <option value="transferencia">Transferencia</option>
               </select>
             </div>
             <div className="form-field">
@@ -442,6 +468,7 @@ export default function CirugiasView({ pacienteInicialId }) {
                 type="number"
                 min="0"
                 max="100"
+                placeholder="Opcional"
                 value={formNueva.descuento}
                 onChange={(e) =>
                   setFormNueva({ ...formNueva, descuento: e.target.value })
@@ -454,7 +481,14 @@ export default function CirugiasView({ pacienteInicialId }) {
                 className="btn btn-primary"
                 disabled={guardando}
               >
-                Guardar Cirugía (POST)
+                {guardando ? "Guardando..." : "Guardar Cirugía"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => setMostrarFormCrear(false)}
+              >
+                Cancelar
               </button>
             </div>
           </form>
@@ -473,11 +507,11 @@ export default function CirugiasView({ pacienteInicialId }) {
       ) : (
         <>
           <TimeSeriesChart
-            titulo={`Serie de Tiempo de Cirugías — Paciente #${idPacienteActivo}`}
-            subtitulo="Monto de cirugías practicadas por fecha (AAAA-MM-DD)"
+            titulo={`Historial Quirúrgico — Paciente #${idPacienteActivo}`}
+            subtitulo="Monto de intervenciones quirúrgicas practicadas por fecha"
             puntos={serieTiempoCirugias}
             prefijoValor="$"
-            color="#7c3aed"
+            color="#4f46e5"
           />
 
           <section className="card">
@@ -485,8 +519,7 @@ export default function CirugiasView({ pacienteInicialId }) {
               <div>
                 <h3>Cirugías del Paciente #{idPacienteActivo}</h3>
                 <p className="text-muted">
-                  <code>GET /api/v1/pacientes/{idPacienteActivo}/cirugias</code>{" "}
-                  — Total: <strong>{cirugiasFiltradas.length}</strong>
+                  Total registradas: <strong>{cirugiasFiltradas.length}</strong>
                 </p>
               </div>
             </div>
@@ -518,7 +551,7 @@ export default function CirugiasView({ pacienteInicialId }) {
 
             {cirugiasFiltradas.length === 0 ? (
               <EmptyState
-                titulo="Lista de cirugías vacía"
+                titulo="Sin cirugías registradas"
                 mensaje="Este paciente no tiene cirugías registradas con el filtro actual."
               />
             ) : (
@@ -526,9 +559,9 @@ export default function CirugiasView({ pacienteInicialId }) {
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>ID Cirugía</th>
+                      <th>Cirugía</th>
                       <th>Fecha</th>
-                      <th>Tipo</th>
+                      <th>Procedimiento</th>
                       <th>Anestesia</th>
                       <th>Anestesiólogo</th>
                       <th>Pago</th>
@@ -539,10 +572,10 @@ export default function CirugiasView({ pacienteInicialId }) {
                     {cirugiasFiltradas.map((cir) => (
                       <tr key={cir.id_cirugia}>
                         <td>
-                          <strong>#{cir.id_cirugia}</strong>
+                          <span className="id-chip">#{cir.id_cirugia}</span>
                         </td>
-                        <td>{cir.fecha}</td>
-                        <td>{cir.tipo}</td>
+                        <td className="cell-nowrap">{cir.fecha}</td>
+                        <td className="cell-strong">{cir.tipo}</td>
                         <td>
                           <span
                             className={`badge ${
@@ -553,15 +586,19 @@ export default function CirugiasView({ pacienteInicialId }) {
                           </span>
                         </td>
                         <td>{cir.anestesiologo || "No aplica"}</td>
-                        <td>
-                          <strong>${cir.pago?.cantidad}</strong> (
-                          {cir.pago?.forma_pago})
+                        <td className="cell-nowrap">
+                          <strong>
+                            ${Number(cir.pago?.cantidad || 0).toLocaleString("es-MX")}
+                          </strong>{" "}
+                          <span className="text-muted-inline">
+                            ({cir.pago?.forma_pago})
+                          </span>
                         </td>
                         <td>
                           <div className="row-actions">
                             <button
                               type="button"
-                              className="btn btn-sm btn-primary"
+                              className="btn btn-sm btn-soft-primary"
                               onClick={() => seleccionarCirugia(cir)}
                             >
                               Detalle / Editar
@@ -587,7 +624,7 @@ export default function CirugiasView({ pacienteInicialId }) {
         </>
       )}
 
-      {/* DETALLE Y EDICIÓN PATCH /api/v1/pacientes/{id_paciente}/cirugias/{id_cirugia} */}
+      {/* Detalle y edición de cirugía */}
       {cirugiaSeleccionada && (
         <section className="card detail-card">
           <div className="card-header">
@@ -596,10 +633,8 @@ export default function CirugiasView({ pacienteInicialId }) {
                 Detalle y Edición de Cirugía #{cirugiaSeleccionada.id_cirugia}
               </h3>
               <p className="text-muted">
-                <code>
-                  PATCH /api/v1/pacientes/{idPacienteActivo}/cirugias/
-                  {cirugiaSeleccionada.id_cirugia}
-                </code>
+                Paciente #{idPacienteActivo} · Actualiza la información del
+                procedimiento o del pago.
               </p>
             </div>
             <button
@@ -613,7 +648,7 @@ export default function CirugiasView({ pacienteInicialId }) {
 
           <form onSubmit={handleActualizarCirugia} className="form-grid">
             <div className="form-field">
-              <label htmlFor="eq-fecha">Fecha (AAAA-MM-DD) *</label>
+              <label htmlFor="eq-fecha">Fecha de Intervención *</label>
               <input
                 id="eq-fecha"
                 type="date"
@@ -651,7 +686,7 @@ export default function CirugiasView({ pacienteInicialId }) {
               />
             </div>
             <div className="form-field">
-              <label htmlFor="eq-notas">Notas</label>
+              <label htmlFor="eq-notas">Notas Quirúrgicas</label>
               <input
                 id="eq-notas"
                 type="text"
@@ -662,7 +697,7 @@ export default function CirugiasView({ pacienteInicialId }) {
               />
             </div>
             <div className="form-field">
-              <label htmlFor="eq-cant">Pago: Cantidad *</label>
+              <label htmlFor="eq-cant">Monto del Pago *</label>
               <input
                 id="eq-cant"
                 type="number"
@@ -684,9 +719,9 @@ export default function CirugiasView({ pacienteInicialId }) {
                   setFormEditar({ ...formEditar, forma_pago: e.target.value })
                 }
               >
-                <option value="efectivo">efectivo</option>
-                <option value="tarjeta">tarjeta</option>
-                <option value="transferencia">transferencia</option>
+                <option value="efectivo">Efectivo</option>
+                <option value="tarjeta">Tarjeta</option>
+                <option value="transferencia">Transferencia</option>
               </select>
             </div>
             <div className="form-actions form-span-3">
@@ -695,7 +730,7 @@ export default function CirugiasView({ pacienteInicialId }) {
                 className="btn btn-primary"
                 disabled={guardando}
               >
-                Guardar Cambios (PATCH)
+                Guardar Cambios
               </button>
               <button
                 type="button"
@@ -705,7 +740,7 @@ export default function CirugiasView({ pacienteInicialId }) {
                   handleEliminarCirugia(cirugiaSeleccionada.id_cirugia)
                 }
               >
-                Eliminar Cirugía (DELETE)
+                Eliminar Cirugía
               </button>
             </div>
           </form>

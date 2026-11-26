@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import {
-  listarTutores,
   obtenerExpedientesPorTutor,
   obtenerIngresos,
   obtenerPadecimientosFrecuentes,
@@ -11,8 +10,14 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  TimeSeriesChart,
 } from "../components/StatusViews";
+import {
+  IconActivity,
+  IconBaby,
+  IconCurrency,
+  IconRefresh,
+  IconUsers,
+} from "../components/Icons";
 
 export default function AnalisisView() {
   const [cargando, setCargando] = useState(true);
@@ -23,9 +28,7 @@ export default function AnalisisView() {
   const [ingresos, setIngresos] = useState(null);
   const [cirugiasResumen, setCirugiasResumen] = useState([]);
   const [expedientesPorTutor, setExpedientesPorTutor] = useState([]);
-  const [serieEventosPorFecha, setSerieEventosPorFecha] = useState([]);
 
-  // Controles y filtros para las tablas analíticas (Regla 7)
   const [limitPadecimientos, setLimitPadecimientos] = useState(10);
   const [filtroPadecimiento, setFiltroPadecimiento] = useState("");
   const [filtroFormaPago, setFiltroFormaPago] = useState("");
@@ -36,43 +39,19 @@ export default function AnalisisView() {
     setCargando(true);
     setError(null);
     try {
-      const [resGen, resPad, resIng, resCir, resTut, resExp] =
-        await Promise.all([
-          obtenerResumenGeneral(),
-          obtenerPadecimientosFrecuentes(lim),
-          obtenerIngresos(),
-          obtenerResumenCirugias(),
-          obtenerExpedientesPorTutor(),
-          listarTutores({ skip: 0, limit: 100 }),
-        ]);
+      const [resGen, resPad, resIng, resCir, resTut] = await Promise.all([
+        obtenerResumenGeneral(),
+        obtenerPadecimientosFrecuentes(lim),
+        obtenerIngresos(),
+        obtenerResumenCirugias(),
+        obtenerExpedientesPorTutor(),
+      ]);
 
       setResumenGeneral(resGen);
       setPadecimientos(resPad || []);
       setIngresos(resIng);
       setCirugiasResumen(resCir || []);
       setExpedientesPorTutor(resTut || []);
-
-      // Construir serie de tiempo de eventos clínicos por fecha (consultas + cirugías)
-      const conteoFechas = new Map();
-      (resExp.items || []).forEach((exp) => {
-        (exp.pacientes || []).forEach((pac) => {
-          (pac.consultas || []).forEach((c) => {
-            if (c.fecha) {
-              conteoFechas.set(c.fecha, (conteoFechas.get(c.fecha) || 0) + 1);
-            }
-          });
-          (pac.cirugias || []).forEach((q) => {
-            if (q.fecha) {
-              conteoFechas.set(q.fecha, (conteoFechas.get(q.fecha) || 0) + 1);
-            }
-          });
-        });
-      });
-
-      const puntos = Array.from(conteoFechas.entries())
-        .map(([fecha, valor]) => ({ fecha, valor }))
-        .sort((a, b) => a.fecha.localeCompare(b.fecha));
-      setSerieEventosPorFecha(puntos);
     } catch (err) {
       setError(
         err.message || "No fue posible cargar los reportes de análisis."
@@ -85,25 +64,6 @@ export default function AnalisisView() {
   useEffect(() => {
     cargarTodoAnalisis(limitPadecimientos);
   }, []);
-
-  if (cargando) {
-    return (
-      <div className="view-container">
-        <LoadingState mensaje="Ejecutando Aggregation Pipelines en /api/v1/analisis/* ..." />
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="view-container">
-        <ErrorState
-          mensaje={error}
-          onRetry={() => cargarTodoAnalisis(limitPadecimientos)}
-        />
-      </div>
-    );
-  }
 
   const padecimientosFiltrados = padecimientos.filter((p) =>
     !filtroPadecimiento
@@ -127,83 +87,118 @@ export default function AnalisisView() {
       : t.tutor.toLowerCase().includes(filtroTutorResumen.toLowerCase())
   );
 
+  const formatoMoneda = (monto) =>
+    `$${Number(monto || 0).toLocaleString("es-MX", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+
   return (
     <div className="view-container">
       <div className="section-header">
         <div>
           <h2>Panel de Análisis Clínico y Financiero</h2>
           <p className="text-muted">
-            Resultados en vivo de los 5 endpoints con Aggregation Pipelines de
-            MongoDB (<code>/api/v1/analisis/*</code>).
+            Indicadores demográficos, morbilidad frecuente, resumen quirúrgico e
+            ingresos del consultorio.
           </p>
         </div>
         <button
           type="button"
           className="btn btn-outline"
+          disabled={cargando}
           onClick={() => cargarTodoAnalisis(limitPadecimientos)}
         >
+          <IconRefresh size={15} />
           Actualizar Reportes
         </button>
       </div>
 
-      {/* 1. GET /api/v1/analisis/resumen-general */}
+      {cargando ? (
+        <LoadingState mensaje="Generando reportes clínicos y financieros del consultorio..." />
+      ) : error ? (
+        <ErrorState
+          mensaje={error}
+          onRetry={() => cargarTodoAnalisis(limitPadecimientos)}
+        />
+      ) : (
+        <>
+
+      {/* Indicadores Generales */}
       <section className="kpi-grid">
         <div className="kpi-card">
-          <span className="kpi-label">Total Tutores / Pacientes</span>
+          <div className="kpi-top">
+            <span className="kpi-label">Tutores / Pacientes</span>
+            <span className="kpi-icon kpi-icon-teal">
+              <IconUsers size={18} />
+            </span>
+          </div>
           <strong className="kpi-value">
             {resumenGeneral?.total_tutores ?? 0} /{" "}
             {resumenGeneral?.total_pacientes ?? 0}
           </strong>
-          <small>
-            <code>GET /api/v1/analisis/resumen-general</code>
+          <small className="kpi-caption">
+            Expedientes familiares y pacientes activos
           </small>
         </div>
+
         <div className="kpi-card">
-          <span className="kpi-label">Edad Promedio Pediátrica</span>
+          <div className="kpi-top">
+            <span className="kpi-label">Edad Promedio Pediátrica</span>
+            <span className="kpi-icon kpi-icon-sky">
+              <IconBaby size={18} />
+            </span>
+          </div>
           <strong className="kpi-value">
             {resumenGeneral?.edad_promedio ?? 0} años
           </strong>
-          <small>
+          <small className="kpi-caption">
             Niñas (F): {resumenGeneral?.pacientes_femeninos ?? 0} · Niños (M):{" "}
             {resumenGeneral?.pacientes_masculinos ?? 0}
           </small>
         </div>
+
         <div className="kpi-card">
-          <span className="kpi-label">Ingresos Brutos / Netos</span>
-          <strong className="kpi-value">
-            ${ingresos?.monto_neto_total ?? 0}
+          <div className="kpi-top">
+            <span className="kpi-label">Ingresos Netos</span>
+            <span className="kpi-icon kpi-icon-emerald">
+              <IconCurrency size={18} />
+            </span>
+          </div>
+          <strong className="kpi-value text-success">
+            {formatoMoneda(ingresos?.monto_neto_total)}
           </strong>
-          <small>
-            Bruto: ${ingresos?.monto_bruto_total ?? 0} · Facturas:{" "}
+          <small className="kpi-caption">
+            Bruto: {formatoMoneda(ingresos?.monto_bruto_total)} · Facturas:{" "}
             {ingresos?.total_facturas ?? 0}
           </small>
         </div>
+
         <div className="kpi-card">
-          <span className="kpi-label">Consultas y Cirugías</span>
+          <div className="kpi-top">
+            <span className="kpi-label">Consultas y Cirugías</span>
+            <span className="kpi-icon kpi-icon-indigo">
+              <IconActivity size={18} />
+            </span>
+          </div>
           <strong className="kpi-value">
             {resumenGeneral?.total_consultas ?? 0} /{" "}
             {resumenGeneral?.total_cirugias ?? 0}
           </strong>
-          <small>Total operaciones: {ingresos?.total_operaciones ?? 0}</small>
+          <small className="kpi-caption">
+            Total operaciones: {ingresos?.total_operaciones ?? 0}
+          </small>
         </div>
       </section>
 
-      {/* Serie de tiempo en gráfica (Regla 7) */}
-      <TimeSeriesChart
-        titulo="Serie de Tiempo de Eventos Clínicos por Fecha"
-        subtitulo="Número de atenciones (consultas y cirugías) agrupadas por fecha AAAA-MM-DD"
-        puntos={serieEventosPorFecha}
-        sufijoValor=" ev."
-        color="#0284c7"
-      />
-
-      {/* 2. GET /api/v1/analisis/padecimientos-frecuentes (Tabla con filtros) */}
+      {/* Padecimientos frecuentes */}
       <section className="card">
         <div className="card-header">
           <div>
             <h3>Padecimientos y Motivos de Visita Más Frecuentes</h3>
             <p className="text-muted">
-              <code>GET /api/v1/analisis/padecimientos-frecuentes</code>
+              Distribución de síntomas y motivos registrados en consultas
+              pediátricas.
             </p>
           </div>
         </div>
@@ -220,7 +215,7 @@ export default function AnalisisView() {
             />
           </div>
           <div className="filter-group">
-            <label htmlFor="fa-lim">Límite (query param limit)</label>
+            <label htmlFor="fa-lim">Mostrar registros</label>
             <select
               id="fa-lim"
               value={limitPadecimientos}
@@ -249,15 +244,13 @@ export default function AnalisisView() {
                 <tr>
                   <th>Padecimiento / Motivo</th>
                   <th>Frecuencia (Consultas)</th>
-                  <th>Total Pacientes Afectados</th>
+                  <th>Pacientes Afectados</th>
                 </tr>
               </thead>
               <tbody>
                 {padecimientosFiltrados.map((p) => (
                   <tr key={p.padecimiento}>
-                    <td>
-                      <strong>{p.padecimiento}</strong>
-                    </td>
+                    <td className="cell-strong">{p.padecimiento}</td>
                     <td>{p.frecuencia}</td>
                     <td>{p.total_pacientes_afectados}</td>
                   </tr>
@@ -268,13 +261,14 @@ export default function AnalisisView() {
         )}
       </section>
 
-      {/* 3. GET /api/v1/analisis/ingresos (Tabla con filtros) */}
+      {/* Ingresos por forma de pago */}
       <section className="card">
         <div className="card-header">
           <div>
             <h3>Ingresos Desglosados por Forma de Pago</h3>
             <p className="text-muted">
-              <code>GET /api/v1/analisis/ingresos</code>
+              Resumen financiero de consultas y cirugías considerando descuentos
+              y facturación.
             </p>
           </div>
         </div>
@@ -288,9 +282,9 @@ export default function AnalisisView() {
               onChange={(e) => setFiltroFormaPago(e.target.value)}
             >
               <option value="">Todas las formas de pago</option>
-              <option value="efectivo">efectivo</option>
-              <option value="tarjeta">tarjeta</option>
-              <option value="transferencia">transferencia</option>
+              <option value="efectivo">Efectivo</option>
+              <option value="tarjeta">Tarjeta</option>
+              <option value="transferencia">Transferencia</option>
             </select>
           </div>
         </div>
@@ -319,9 +313,9 @@ export default function AnalisisView() {
                       <span className="badge badge-info">{fp.forma_pago}</span>
                     </td>
                     <td>{fp.total_operaciones}</td>
-                    <td>${fp.monto_bruto}</td>
-                    <td>
-                      <strong>${fp.monto_neto}</strong>
+                    <td>{formatoMoneda(fp.monto_bruto)}</td>
+                    <td className="cell-strong">
+                      {formatoMoneda(fp.monto_neto)}
                     </td>
                     <td>{fp.total_facturas}</td>
                   </tr>
@@ -332,13 +326,14 @@ export default function AnalisisView() {
         )}
       </section>
 
-      {/* 4. GET /api/v1/analisis/cirugias-resumen (Tabla con filtros) */}
+      {/* Resumen de cirugías */}
       <section className="card">
         <div className="card-header">
           <div>
             <h3>Resumen de Cirugías por Tipo</h3>
             <p className="text-muted">
-              <code>GET /api/v1/analisis/cirugias-resumen</code>
+              Intervenciones quirúrgicas agrupadas por procedimiento, uso de
+              anestesia e ingreso bruto.
             </p>
           </div>
         </div>
@@ -375,12 +370,10 @@ export default function AnalisisView() {
               <tbody>
                 {cirugiasFiltradas.map((c) => (
                   <tr key={c.tipo}>
-                    <td>
-                      <strong>{c.tipo}</strong>
-                    </td>
+                    <td className="cell-strong">{c.tipo}</td>
                     <td>{c.total_cirugias}</td>
                     <td>{c.con_anestesia}</td>
-                    <td>${c.ingreso_bruto}</td>
+                    <td>{formatoMoneda(c.ingreso_bruto)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -389,13 +382,14 @@ export default function AnalisisView() {
         )}
       </section>
 
-      {/* 5. GET /api/v1/analisis/expedientes-por-tutor (Tabla con filtros) */}
+      {/* Resumen por tutor */}
       <section className="card">
         <div className="card-header">
           <div>
             <h3>Resumen de Expedientes por Tutor</h3>
             <p className="text-muted">
-              <code>GET /api/v1/analisis/expedientes-por-tutor</code>
+              Distribución de pacientes, consultas y cirugías por cada
+              expediente familiar.
             </p>
           </div>
         </div>
@@ -423,20 +417,20 @@ export default function AnalisisView() {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>ID Tutor</th>
+                  <th>Expediente</th>
                   <th>Nombre del Tutor</th>
-                  <th>Total Pacientes</th>
-                  <th>Total Consultas</th>
-                  <th>Total Cirugías</th>
+                  <th>Pacientes</th>
+                  <th>Consultas</th>
+                  <th>Cirugías</th>
                 </tr>
               </thead>
               <tbody>
                 {tutoresFiltrados.map((t) => (
                   <tr key={t.id_tutor}>
                     <td>
-                      <strong>#{t.id_tutor}</strong>
+                      <span className="id-chip">#{t.id_tutor}</span>
                     </td>
-                    <td>{t.tutor}</td>
+                    <td className="cell-strong">{t.tutor}</td>
                     <td>{t.total_pacientes}</td>
                     <td>{t.total_consultas}</td>
                     <td>{t.total_cirugias}</td>
@@ -447,6 +441,8 @@ export default function AnalisisView() {
           </div>
         )}
       </section>
+        </>
+      )}
     </div>
   );
 }

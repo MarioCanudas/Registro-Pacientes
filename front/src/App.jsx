@@ -1,9 +1,18 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
-  API_BASE_URL,
   IS_DEMO_MODE,
   restaurarDatosEjemplo,
+  verificarSalud,
 } from "./services/api";
+import {
+  IconActivity,
+  IconBaby,
+  IconBarChart,
+  IconCross,
+  IconHome,
+  IconStethoscope,
+  IconUsers,
+} from "./components/Icons";
 import HomeView from "./views/HomeView";
 import TutoresView from "./views/TutoresView";
 import PacientesView from "./views/PacientesView";
@@ -12,12 +21,12 @@ import CirugiasView from "./views/CirugiasView";
 import AnalisisView from "./views/AnalisisView";
 
 const SECCIONES = [
-  { id: "inicio", etiqueta: "Inicio" },
-  { id: "tutores", etiqueta: "Tutores" },
-  { id: "pacientes", etiqueta: "Pacientes" },
-  { id: "consultas", etiqueta: "Consultas" },
-  { id: "cirugias", etiqueta: "Cirugías" },
-  { id: "analisis", etiqueta: "Análisis" },
+  { id: "inicio", etiqueta: "Inicio", Icono: IconHome },
+  { id: "tutores", etiqueta: "Tutores", Icono: IconUsers },
+  { id: "pacientes", etiqueta: "Pacientes", Icono: IconBaby },
+  { id: "consultas", etiqueta: "Consultas", Icono: IconStethoscope },
+  { id: "cirugias", etiqueta: "Cirugías", Icono: IconActivity },
+  { id: "analisis", etiqueta: "Análisis", Icono: IconBarChart },
 ];
 
 export default function App() {
@@ -25,6 +34,29 @@ export default function App() {
   const [rolActivo, setRolActivo] = useState("doctora");
   const [pacienteSeleccionadoId, setPacienteSeleccionadoId] = useState(null);
   const [versionDatos, setVersionDatos] = useState(0);
+  const [estadoConexion, setEstadoConexion] = useState(
+    IS_DEMO_MODE ? "demo" : "conectando"
+  );
+
+  useEffect(() => {
+    if (IS_DEMO_MODE) {
+      setEstadoConexion("demo");
+      return;
+    }
+    let activo = true;
+    verificarSalud()
+      .then((res) => {
+        if (activo) {
+          setEstadoConexion(res?.status === "ok" ? "en_linea" : "sin_conexion");
+        }
+      })
+      .catch(() => {
+        if (activo) setEstadoConexion("sin_conexion");
+      });
+    return () => {
+      activo = false;
+    };
+  }, [versionDatos]);
 
   const navegarAPacienteModulo = (moduloDestino, idPaciente) => {
     setPacienteSeleccionadoId(idPaciente);
@@ -38,77 +70,102 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      {/* Encabezado Principal */}
+      {/* Encabezado Clínico Principal */}
       <header className="top-header">
-        <div className="header-brand" onClick={() => setSeccionActiva("inicio")}>
-          <div className="brand-logo" aria-hidden="true">
-            +
-          </div>
-          <div>
-            <h1>Pediatría Digital</h1>
-            <span className="brand-subtitle">
-              Expedientes Clínicos · REGISTRO-PACIENTES
-            </span>
-          </div>
-        </div>
+        <div className="header-inner">
+          <button
+            type="button"
+            className="header-brand"
+            onClick={() => setSeccionActiva("inicio")}
+          >
+            <div className="brand-logo" aria-hidden="true">
+              <IconCross size={20} />
+            </div>
+            <div className="brand-text">
+              <h1>Pediatría Digital</h1>
+              <span className="brand-subtitle">
+                Consultorio Pediátrico · Expedientes Clínicos
+              </span>
+            </div>
+          </button>
 
-        <div className="header-controls">
-          {/* Selector de Rol: Doctora / Secretaria */}
-          <div className="role-switcher" role="group" aria-label="Perfil de usuario">
-            <button
-              type="button"
-              className={`role-btn ${rolActivo === "doctora" ? "active" : ""}`}
-              onClick={() => setRolActivo("doctora")}
+          <div className="header-controls">
+            {/* Selector de Rol: Doctora / Secretaria */}
+            <div
+              className="role-switcher"
+              role="group"
+              aria-label="Perfil de usuario"
             >
-              Doctora
-            </button>
-            <button
-              type="button"
-              className={`role-btn ${rolActivo === "secretaria" ? "active" : ""}`}
-              onClick={() => setRolActivo("secretaria")}
-            >
-              Secretaria
-            </button>
-          </div>
-
-          {/* Indicador de Origen de Datos (VITE_API_URL vs Modo Demo) */}
-          {IS_DEMO_MODE ? (
-            <div className="connection-pill demo-pill">
-              <span>Modo Demo (sin VITE_API_URL)</span>
               <button
                 type="button"
-                className="btn-link"
-                onClick={handleRestaurarDemo}
-                title="Restaurar los expedientes de ejemplo originales"
+                className={`role-btn ${rolActivo === "doctora" ? "active" : ""}`}
+                onClick={() => setRolActivo("doctora")}
               >
-                Restaurar
+                Doctora
+              </button>
+              <button
+                type="button"
+                className={`role-btn ${
+                  rolActivo === "secretaria" ? "active" : ""
+                }`}
+                onClick={() => setRolActivo("secretaria")}
+              >
+                Secretaria
               </button>
             </div>
-          ) : (
-            <div className="connection-pill api-pill" title={API_BASE_URL}>
-              <span>API: {API_BASE_URL}</span>
-            </div>
-          )}
+
+            {/* Estado de operación (sin exponer rutas ni URLs técnicas) */}
+            {IS_DEMO_MODE ? (
+              <div className="connection-pill demo-pill">
+                <span className="status-dot dot-demo" aria-hidden="true" />
+                <span>Modo demostración</span>
+                <button
+                  type="button"
+                  className="btn-link"
+                  onClick={handleRestaurarDemo}
+                  title="Restaurar los expedientes de ejemplo originales"
+                >
+                  Restaurar
+                </button>
+              </div>
+            ) : estadoConexion === "en_linea" ? (
+              <div className="connection-pill online-pill">
+                <span className="status-dot dot-online" aria-hidden="true" />
+                <span>En línea</span>
+              </div>
+            ) : estadoConexion === "sin_conexion" ? (
+              <div className="connection-pill offline-pill">
+                <span className="status-dot dot-offline" aria-hidden="true" />
+                <span>Sin conexión</span>
+              </div>
+            ) : (
+              <div className="connection-pill demo-pill">
+                <span className="status-dot dot-demo" aria-hidden="true" />
+                <span>Conectando...</span>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
-      {/* Barra de Navegación por Grupos de Rutas */}
+      {/* Barra de Navegación Principal */}
       <nav className="main-nav" aria-label="Secciones principales">
         <div className="nav-inner">
-          {SECCIONES.map((sec) => (
+          {SECCIONES.map(({ id, etiqueta, Icono }) => (
             <button
-              key={sec.id}
+              key={id}
               type="button"
-              className={`nav-tab ${seccionActiva === sec.id ? "active" : ""}`}
-              onClick={() => setSeccionActiva(sec.id)}
+              className={`nav-tab ${seccionActiva === id ? "active" : ""}`}
+              onClick={() => setSeccionActiva(id)}
             >
-              {sec.etiqueta}
+              <Icono size={16} />
+              <span>{etiqueta}</span>
             </button>
           ))}
         </div>
       </nav>
 
-      {/* Contenido Principal por Grupo de Rutas */}
+      {/* Contenido Principal */}
       <main className="main-content" key={versionDatos}>
         {seccionActiva === "inicio" && (
           <HomeView
@@ -135,15 +192,19 @@ export default function App() {
       </main>
 
       <footer className="app-footer">
-        <span>
-          Sistema de Registro de Pacientes Pediátricos · Perfil activo:{" "}
-          <strong>{rolActivo === "doctora" ? "Doctora" : "Secretaria"}</strong>
-        </span>
-        <span>
-          {IS_DEMO_MODE
-            ? "Operando con datos de ejemplo locales (define VITE_API_URL para conectar al backend)"
-            : `Conectado a ${API_BASE_URL}`}
-        </span>
+        <div className="footer-inner">
+          <span>
+            Pediatría Digital · Sistema de Gestión de Expedientes Clínicos
+          </span>
+          <span>
+            Perfil activo:{" "}
+            <strong>
+              {rolActivo === "doctora"
+                ? "Doctora (Atención Clínica)"
+                : "Secretaria (Recepción y Cobros)"}
+            </strong>
+          </span>
+        </div>
       </footer>
     </div>
   );

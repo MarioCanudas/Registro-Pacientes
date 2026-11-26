@@ -12,23 +12,21 @@ import {
   LoadingState,
   TimeSeriesChart,
 } from "../components/StatusViews";
+import { IconCheck, IconPlus } from "../components/Icons";
 
 export default function ConsultasView({ pacienteInicialId }) {
   const [pacientesOpciones, setPacientesOpciones] = useState([]);
   const [idPacienteActivo, setIdPacienteActivo] = useState(
-    pacienteInicialId ? String(pacienteInicialId) : "5001"
+    pacienteInicialId ? String(pacienteInicialId) : ""
   );
 
-  // Estados de GET /api/v1/pacientes/{id_paciente}/consultas
   const [consultas, setConsultas] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
 
-  // Filtros de la tabla de consultas
   const [filtroTexto, setFiltroTexto] = useState("");
   const [filtroFormaPago, setFiltroFormaPago] = useState("");
 
-  // Detalle y edición PATCH /api/v1/pacientes/{id_paciente}/consultas/{indice}
   const [indiceSeleccionado, setIndiceSeleccionado] = useState(null);
   const [formEditar, setFormEditar] = useState({
     fecha: "",
@@ -42,7 +40,6 @@ export default function ConsultasView({ pacienteInicialId }) {
     descuento: "",
   });
 
-  // Formulario POST /api/v1/pacientes/{id_paciente}/consultas
   const [mostrarFormCrear, setMostrarFormCrear] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState(null);
@@ -59,17 +56,12 @@ export default function ConsultasView({ pacienteInicialId }) {
     descuento: "",
   });
 
-  const cargarCatalogoPacientes = async () => {
-    try {
-      const res = await listarPacientes({ skip: 0, limit: 100 });
-      setPacientesOpciones(res.items || []);
-    } catch {
-      // Silencioso si falla el selector auxiliar
-    }
-  };
-
   const cargarConsultasPaciente = async (idPac = idPacienteActivo) => {
-    if (!idPac) return;
+    if (!idPac) {
+      setConsultas([]);
+      setCargando(false);
+      return;
+    }
     setCargando(true);
     setError(null);
     setIndiceSeleccionado(null);
@@ -87,16 +79,43 @@ export default function ConsultasView({ pacienteInicialId }) {
   };
 
   useEffect(() => {
-    cargarCatalogoPacientes();
-  }, []);
+    let activo = true;
+    const inicializar = async () => {
+      setCargando(true);
+      setError(null);
+      try {
+        const res = await listarPacientes({ skip: 0, limit: 100 });
+        if (!activo) return;
+        const items = res.items || [];
+        setPacientesOpciones(items);
 
-  useEffect(() => {
-    if (pacienteInicialId) {
-      setIdPacienteActivo(String(pacienteInicialId));
-      cargarConsultasPaciente(String(pacienteInicialId));
-    } else {
-      cargarConsultasPaciente(idPacienteActivo);
-    }
+        const objetivo = pacienteInicialId
+          ? String(pacienteInicialId)
+          : items.length > 0
+          ? String(items[0].paciente.id_paciente)
+          : "";
+
+        setIdPacienteActivo(objetivo);
+        if (objetivo) {
+          await cargarConsultasPaciente(objetivo);
+        } else {
+          setConsultas([]);
+          setCargando(false);
+        }
+      } catch (err) {
+        if (!activo) return;
+        setPacientesOpciones([]);
+        setConsultas([]);
+        setError(
+          err.message || "No se pudo cargar la lista de pacientes."
+        );
+        setCargando(false);
+      }
+    };
+    inicializar();
+    return () => {
+      activo = false;
+    };
   }, [pacienteInicialId]);
 
   const seleccionarParaDetalle = (con, indiceReal) => {
@@ -148,7 +167,7 @@ export default function ConsultasView({ pacienteInicialId }) {
       await agregarConsulta(Number(idPacienteActivo), payload);
       setMostrarFormCrear(false);
       setMensaje(
-        `Nueva consulta registrada para el paciente #${idPacienteActivo} (POST 201).`
+        `Nueva consulta registrada para el paciente #${idPacienteActivo}.`
       );
       setFormNueva((prev) => ({
         ...prev,
@@ -196,7 +215,7 @@ export default function ConsultasView({ pacienteInicialId }) {
         indiceSeleccionado,
         payload
       );
-      setMensaje(`Consulta en índice #${indiceSeleccionado} actualizada (PATCH).`);
+      setMensaje(`Consulta #${indiceSeleccionado + 1} actualizada correctamente.`);
       await cargarConsultasPaciente(idPacienteActivo);
     } catch (err) {
       setErrorAccion(err.message);
@@ -214,7 +233,7 @@ export default function ConsultasView({ pacienteInicialId }) {
       if (indiceSeleccionado === indice) {
         setIndiceSeleccionado(null);
       }
-      setMensaje(`Consulta en índice #${indice} eliminada (DELETE 204).`);
+      setMensaje(`Consulta #${indice + 1} eliminada correctamente.`);
       await cargarConsultasPaciente(idPacienteActivo);
     } catch (err) {
       setErrorAccion(err.message);
@@ -240,7 +259,6 @@ export default function ConsultasView({ pacienteInicialId }) {
     return true;
   });
 
-  // Serie de tiempo de montos de consulta por fecha (Regla 7)
   const serieTiempoConsultas = consultas.map((c) => ({
     fecha: c.fecha,
     valor: Number(c.pago?.cantidad || 0),
@@ -252,8 +270,8 @@ export default function ConsultasView({ pacienteInicialId }) {
         <div>
           <h2>Historial de Consultas Médicas</h2>
           <p className="text-muted">
-            Padecimientos, diagnósticos, recetas y pagos por paciente (
-            <code>/api/v1/pacientes/&#123;id_paciente&#125;/consultas</code>).
+            Registro de padecimientos, diagnósticos clínicos, recetas y control
+            de pagos por paciente.
           </p>
         </div>
         <button
@@ -261,7 +279,8 @@ export default function ConsultasView({ pacienteInicialId }) {
           className="btn btn-primary"
           onClick={() => setMostrarFormCrear((v) => !v)}
         >
-          {mostrarFormCrear ? "Cerrar formulario" : "+ Nueva Consulta (POST)"}
+          {!mostrarFormCrear && <IconPlus size={16} />}
+          {mostrarFormCrear ? "Cerrar formulario" : "Nueva Consulta"}
         </button>
       </div>
 
@@ -269,9 +288,7 @@ export default function ConsultasView({ pacienteInicialId }) {
       <section className="card">
         <div className="filters-bar" style={{ marginBottom: 0 }}>
           <div className="filter-group filter-grow">
-            <label htmlFor="sel-pac-consultas">
-              Seleccionar Paciente de la Lista
-            </label>
+            <label htmlFor="sel-pac-consultas">Seleccionar Paciente</label>
             <select
               id="sel-pac-consultas"
               value={idPacienteActivo}
@@ -280,19 +297,23 @@ export default function ConsultasView({ pacienteInicialId }) {
                 cargarConsultasPaciente(e.target.value);
               }}
             >
-              {pacientesOpciones.map((item) => (
-                <option
-                  key={item.paciente.id_paciente}
-                  value={item.paciente.id_paciente}
-                >
-                  #{item.paciente.id_paciente} — {item.paciente.nombre} (Tutor:{" "}
-                  {item.tutor})
-                </option>
-              ))}
+              {pacientesOpciones.length === 0 ? (
+                <option value="">Sin pacientes disponibles</option>
+              ) : (
+                pacientesOpciones.map((item) => (
+                  <option
+                    key={item.paciente.id_paciente}
+                    value={item.paciente.id_paciente}
+                  >
+                    #{item.paciente.id_paciente} — {item.paciente.nombre} (Tutor:{" "}
+                    {item.tutor})
+                  </option>
+                ))
+              )}
             </select>
           </div>
           <div className="filter-group">
-            <label htmlFor="input-pac-consultas">O ingresar id_paciente</label>
+            <label htmlFor="input-pac-consultas">No. de Paciente</label>
             <input
               id="input-pac-consultas"
               type="number"
@@ -307,7 +328,7 @@ export default function ConsultasView({ pacienteInicialId }) {
               className="btn btn-primary"
               onClick={() => cargarConsultasPaciente(idPacienteActivo)}
             >
-              Cargar Consultas
+              Cargar Historial
             </button>
           </div>
         </div>
@@ -315,10 +336,14 @@ export default function ConsultasView({ pacienteInicialId }) {
 
       {mensaje && (
         <div className="alert alert-success" role="status">
-          <span>{mensaje}</span>
+          <div className="alert-content">
+            <IconCheck size={18} />
+            <span>{mensaje}</span>
+          </div>
           <button
             type="button"
             className="btn-close"
+            aria-label="Cerrar notificación"
             onClick={() => setMensaje(null)}
           >
             ×
@@ -332,23 +357,24 @@ export default function ConsultasView({ pacienteInicialId }) {
         />
       )}
 
-      {/* FORMULARIO POST /api/v1/pacientes/{id_paciente}/consultas */}
+      {/* Formulario de nueva consulta */}
       {mostrarFormCrear && (
         <section className="card form-card">
           <div className="card-header">
             <div>
               <h3>
-                Registrar Nueva Consulta para Paciente #{idPacienteActivo}
+                Registrar Nueva Consulta — Paciente #{idPacienteActivo}
               </h3>
               <p className="text-muted">
-                <code>POST /api/v1/pacientes/{idPacienteActivo}/consultas</code>
+                Captura los datos clínicos de la visita, medicamentos recetados
+                y detalles del cobro.
               </p>
             </div>
           </div>
 
           <form onSubmit={handleCrearConsulta} className="form-grid">
             <div className="form-field">
-              <label htmlFor="nc-fecha">Fecha (AAAA-MM-DD) *</label>
+              <label htmlFor="nc-fecha">Fecha de Consulta *</label>
               <input
                 id="nc-fecha"
                 type="date"
@@ -417,7 +443,7 @@ export default function ConsultasView({ pacienteInicialId }) {
               />
             </div>
             <div className="form-field">
-              <label htmlFor="nc-cant">Pago: Cantidad (&gt; 0) *</label>
+              <label htmlFor="nc-cant">Monto del Pago *</label>
               <input
                 id="nc-cant"
                 type="number"
@@ -439,9 +465,9 @@ export default function ConsultasView({ pacienteInicialId }) {
                   setFormNueva({ ...formNueva, forma_pago: e.target.value })
                 }
               >
-                <option value="efectivo">efectivo</option>
-                <option value="tarjeta">tarjeta</option>
-                <option value="transferencia">transferencia</option>
+                <option value="efectivo">Efectivo</option>
+                <option value="tarjeta">Tarjeta</option>
+                <option value="transferencia">Transferencia</option>
               </select>
             </div>
             <div className="form-field">
@@ -458,8 +484,8 @@ export default function ConsultasView({ pacienteInicialId }) {
                 }
               />
             </div>
-            <div className="form-field">
-              <label className="checkbox-inline" style={{ marginTop: "0.5rem" }}>
+            <div className="form-field form-checkbox-align">
+              <label className="checkbox-inline">
                 <input
                   type="checkbox"
                   checked={formNueva.factura}
@@ -476,7 +502,14 @@ export default function ConsultasView({ pacienteInicialId }) {
                 className="btn btn-primary"
                 disabled={guardando}
               >
-                Guardar Consulta (POST)
+                {guardando ? "Guardando..." : "Guardar Consulta"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => setMostrarFormCrear(false)}
+              >
+                Cancelar
               </button>
             </div>
           </form>
@@ -494,23 +527,20 @@ export default function ConsultasView({ pacienteInicialId }) {
         />
       ) : (
         <>
-          {/* Serie de tiempo de las consultas del paciente (Regla 7) */}
           <TimeSeriesChart
-            titulo={`Serie de Tiempo de Consultas — Paciente #${idPacienteActivo}`}
-            subtitulo="Monto de pago por fecha de consulta (AAAA-MM-DD)"
+            titulo={`Historial de Pagos por Consulta — Paciente #${idPacienteActivo}`}
+            subtitulo="Monto registrado por fecha de consulta médica"
             puntos={serieTiempoConsultas}
             prefijoValor="$"
             color="#0d9488"
           />
 
-          {/* Tabla con filtros de consultas */}
           <section className="card">
             <div className="card-header">
               <div>
                 <h3>Consultas del Paciente #{idPacienteActivo}</h3>
                 <p className="text-muted">
-                  <code>GET /api/v1/pacientes/{idPacienteActivo}/consultas</code>{" "}
-                  — Total: <strong>{consultasFiltradas.length}</strong>
+                  Total registradas: <strong>{consultasFiltradas.length}</strong>
                 </p>
               </div>
             </div>
@@ -536,9 +566,9 @@ export default function ConsultasView({ pacienteInicialId }) {
                   onChange={(e) => setFiltroFormaPago(e.target.value)}
                 >
                   <option value="">Todas</option>
-                  <option value="efectivo">efectivo</option>
-                  <option value="tarjeta">tarjeta</option>
-                  <option value="transferencia">transferencia</option>
+                  <option value="efectivo">Efectivo</option>
+                  <option value="tarjeta">Tarjeta</option>
+                  <option value="transferencia">Transferencia</option>
                 </select>
               </div>
             </div>
@@ -553,7 +583,7 @@ export default function ConsultasView({ pacienteInicialId }) {
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Índice</th>
+                      <th>No.</th>
                       <th>Fecha</th>
                       <th>Padecimientos</th>
                       <th>Diagnóstico</th>
@@ -566,25 +596,29 @@ export default function ConsultasView({ pacienteInicialId }) {
                     {consultasFiltradas.map((con) => (
                       <tr key={con._indice}>
                         <td>
-                          <strong>#{con._indice}</strong>
+                          <span className="id-chip">#{con._indice + 1}</span>
                         </td>
-                        <td>{con.fecha}</td>
+                        <td className="cell-nowrap">{con.fecha}</td>
                         <td>{(con.padecimientos || []).join(", ")}</td>
-                        <td>{con.diagnostico}</td>
+                        <td className="cell-strong">{con.diagnostico}</td>
                         <td>{(con.medicamentos_recetados || []).join(", ")}</td>
-                        <td>
-                          <strong>${con.pago?.cantidad}</strong> (
-                          {con.pago?.forma_pago})
-                          {con.pago?.descuento
-                            ? ` · -${con.pago.descuento}%`
-                            : ""}
-                          {con.pago?.factura ? " · Factura" : ""}
+                        <td className="cell-nowrap">
+                          <strong>
+                            ${Number(con.pago?.cantidad || 0).toLocaleString("es-MX")}
+                          </strong>{" "}
+                          <span className="text-muted-inline">
+                            ({con.pago?.forma_pago}
+                            {con.pago?.descuento
+                              ? ` · -${con.pago.descuento}%`
+                              : ""}
+                            {con.pago?.factura ? " · Factura" : ""})
+                          </span>
                         </td>
                         <td>
                           <div className="row-actions">
                             <button
                               type="button"
-                              className="btn btn-sm btn-primary"
+                              className="btn btn-sm btn-soft-primary"
                               onClick={() =>
                                 seleccionarParaDetalle(con, con._indice)
                               }
@@ -610,19 +644,17 @@ export default function ConsultasView({ pacienteInicialId }) {
         </>
       )}
 
-      {/* DETALLE Y EDICIÓN PATCH /api/v1/pacientes/{id_paciente}/consultas/{indice} */}
+      {/* Detalle y edición de consulta */}
       {indiceSeleccionado !== null && (
         <section className="card detail-card">
           <div className="card-header">
             <div>
               <h3>
-                Detalle y Edición de Consulta (Índice #{indiceSeleccionado})
+                Detalle y Edición de Consulta #{indiceSeleccionado + 1}
               </h3>
               <p className="text-muted">
-                <code>
-                  PATCH /api/v1/pacientes/{idPacienteActivo}/consultas/
-                  {indiceSeleccionado}
-                </code>
+                Paciente #{idPacienteActivo} · Modifica el diagnóstico, receta o
+                información de cobro.
               </p>
             </div>
             <button
@@ -636,7 +668,7 @@ export default function ConsultasView({ pacienteInicialId }) {
 
           <form onSubmit={handleActualizarConsulta} className="form-grid">
             <div className="form-field">
-              <label htmlFor="ec-fecha">Fecha (AAAA-MM-DD) *</label>
+              <label htmlFor="ec-fecha">Fecha de Consulta *</label>
               <input
                 id="ec-fecha"
                 type="date"
@@ -648,7 +680,9 @@ export default function ConsultasView({ pacienteInicialId }) {
               />
             </div>
             <div className="form-field form-span-2">
-              <label htmlFor="ec-pad">Padecimientos (separados por coma) *</label>
+              <label htmlFor="ec-pad">
+                Padecimientos (separados por coma) *
+              </label>
               <input
                 id="ec-pad"
                 type="text"
@@ -692,7 +726,7 @@ export default function ConsultasView({ pacienteInicialId }) {
               />
             </div>
             <div className="form-field">
-              <label htmlFor="ec-notas">Notas</label>
+              <label htmlFor="ec-notas">Notas Médicas</label>
               <input
                 id="ec-notas"
                 type="text"
@@ -703,7 +737,7 @@ export default function ConsultasView({ pacienteInicialId }) {
               />
             </div>
             <div className="form-field">
-              <label htmlFor="ec-cant">Pago: Cantidad *</label>
+              <label htmlFor="ec-cant">Monto del Pago *</label>
               <input
                 id="ec-cant"
                 type="number"
@@ -725,9 +759,9 @@ export default function ConsultasView({ pacienteInicialId }) {
                   setFormEditar({ ...formEditar, forma_pago: e.target.value })
                 }
               >
-                <option value="efectivo">efectivo</option>
-                <option value="tarjeta">tarjeta</option>
-                <option value="transferencia">transferencia</option>
+                <option value="efectivo">Efectivo</option>
+                <option value="tarjeta">Tarjeta</option>
+                <option value="transferencia">Transferencia</option>
               </select>
             </div>
             <div className="form-field">
@@ -749,7 +783,7 @@ export default function ConsultasView({ pacienteInicialId }) {
                 className="btn btn-primary"
                 disabled={guardando}
               >
-                Guardar Cambios (PATCH)
+                Guardar Cambios
               </button>
               <button
                 type="button"
@@ -757,7 +791,7 @@ export default function ConsultasView({ pacienteInicialId }) {
                 disabled={guardando}
                 onClick={() => handleEliminarConsulta(indiceSeleccionado)}
               >
-                Eliminar Consulta (DELETE)
+                Eliminar Consulta
               </button>
             </div>
           </form>
