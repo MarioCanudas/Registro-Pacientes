@@ -45,7 +45,14 @@ async function peticionHttp(metodo, ruta, cuerpo = undefined) {
     opciones.body = JSON.stringify(cuerpo);
   }
 
-  const respuesta = await fetch(`${API_BASE_URL}${ruta}`, opciones);
+  let respuesta;
+  try {
+    respuesta = await fetch(`${API_BASE_URL}${ruta}`, opciones);
+  } catch {
+    throw new Error(
+      "No se pudo establecer conexión con el servidor. Verifica que el servicio esté activo e intenta nuevamente."
+    );
+  }
 
   if (respuesta.status === 204) {
     return null;

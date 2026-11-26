@@ -1,16 +1,24 @@
 import React, { useEffect, useState } from "react";
-import { RUTAS_API } from "../data/mockData";
 import {
   listarTutores,
   obtenerResumenGeneral,
   verificarSalud,
 } from "../services/api";
 import {
-  EmptyState,
   ErrorState,
   LoadingState,
   TimeSeriesChart,
 } from "../components/StatusViews";
+import {
+  IconActivity,
+  IconArrowRight,
+  IconBaby,
+  IconBarChart,
+  IconPlus,
+  IconShield,
+  IconStethoscope,
+  IconUsers,
+} from "../components/Icons";
 
 export default function HomeView({ rolActivo, onNavigate }) {
   const [salud, setSalud] = useState(null);
@@ -18,11 +26,6 @@ export default function HomeView({ rolActivo, onNavigate }) {
   const [serieConsultas, setSerieConsultas] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
-
-  // Filtros para la tabla del catálogo de rutas del API
-  const [filtroGrupo, setFiltroGrupo] = useState("");
-  const [filtroVerbo, setFiltroVerbo] = useState("");
-  const [filtroTextoRuta, setFiltroTextoRuta] = useState("");
 
   const cargarInicio = async () => {
     setCargando(true);
@@ -66,7 +69,9 @@ export default function HomeView({ rolActivo, onNavigate }) {
         .sort((a, b) => a.fecha.localeCompare(b.fecha));
       setSerieConsultas(puntos);
     } catch (err) {
-      setError(err.message || "No se pudo cargar el estado inicial del sistema.");
+      setError(
+        err.message || "No se pudo cargar el estado inicial del consultorio."
+      );
     } finally {
       setCargando(false);
     }
@@ -79,287 +84,216 @@ export default function HomeView({ rolActivo, onNavigate }) {
   const opcionesProyecto = [
     {
       id: "tutores",
-      titulo: "1. Expedientes de Tutores",
+      titulo: "Expedientes de Tutores",
       rolSugerido: "Secretaria / Doctora",
       descripcion:
-        "Dar de alta nuevos tutores con sus pacientes, buscar por nombre o padecimiento, consultar el expediente completo, editar o eliminar registros.",
-      rutas: "GET, POST, PUT, PATCH, DELETE /api/v1/tutores",
-      accion: "Ir a Expedientes de Tutores",
+        "Alta de nuevos expedientes familiares, búsqueda por nombre o padecimiento, consulta integral y actualización de datos.",
+      accion: "Abrir Expedientes",
+      Icono: IconUsers,
+      tono: "teal",
     },
     {
       id: "pacientes",
-      titulo: "2. Pacientes Pediátricos",
+      titulo: "Pacientes Pediátricos",
       rolSugerido: "Secretaria / Doctora",
       descripcion:
-        "Consultar el padrón de niñas y niños por edad o género, ver su ficha individual, agregar un hermano a un tutor existente o actualizar su edad.",
-      rutas: "GET, POST, PATCH, DELETE /api/v1/pacientes",
-      accion: "Ir a Pacientes",
+        "Consulta del padrón infantil por edad o género, ficha clínica individual, registro de hermanos y actualización de datos.",
+      accion: "Ver Pacientes",
+      Icono: IconBaby,
+      tono: "sky",
     },
     {
       id: "consultas",
-      titulo: "3. Historial de Consultas y Recetas",
+      titulo: "Consultas y Recetas",
       rolSugerido: "Doctora / Secretaria",
       descripcion:
-        "Registrar motivos de visita (padecimientos), diagnóstico clínico, medicamentos recetados, notas médicas y control de pagos/facturas.",
-      rutas: "GET, POST, PATCH, DELETE /api/v1/pacientes/{id_paciente}/consultas",
-      accion: "Ir a Consultas Médicas",
+        "Registro de motivos de visita, diagnóstico clínico, medicamentos recetados, notas médicas y control de pagos y facturas.",
+      accion: "Ir a Consultas",
+      Icono: IconStethoscope,
+      tono: "emerald",
     },
     {
       id: "cirugias",
-      titulo: "4. Registro de Cirugías",
+      titulo: "Registro de Cirugías",
       rolSugerido: "Doctora / Secretaria",
       descripcion:
-        "Llevar el control de intervenciones quirúrgicas por paciente, uso de anestesia, nombre del anestesiólogo responsable y cobro.",
-      rutas: "GET, POST, PATCH, DELETE /api/v1/pacientes/{id_paciente}/cirugias",
+        "Seguimiento de intervenciones quirúrgicas por paciente, control de anestesia, especialista responsable y cobros.",
       accion: "Ir a Cirugías",
+      Icono: IconActivity,
+      tono: "indigo",
     },
     {
       id: "analisis",
-      titulo: "5. Análisis Clínico e Ingresos",
+      titulo: "Análisis Clínico e Ingresos",
       rolSugerido: "Doctora / Administración",
       descripcion:
-        "Visualizar estadísticas demográficas, padecimientos más frecuentes, ingresos brutos/netos por forma de pago y cirugías por tipo.",
-      rutas: "GET /api/v1/analisis/*",
-      accion: "Ir a Panel de Análisis",
+        "Indicadores demográficos, padecimientos más frecuentes, resumen quirúrgico e ingresos brutos y netos por forma de pago.",
+      accion: "Ver Reportes",
+      Icono: IconBarChart,
+      tono: "amber",
     },
   ];
 
-  const rutasFiltradas = RUTAS_API.filter((r) => {
-    if (filtroGrupo && r.grupo !== filtroGrupo) return false;
-    if (filtroVerbo && r.verbo !== filtroVerbo) return false;
-    if (filtroTextoRuta) {
-      const q = filtroTextoRuta.toLowerCase();
-      if (
-        !r.ruta.toLowerCase().includes(q) &&
-        !r.descripcion.toLowerCase().includes(q)
-      ) {
-        return false;
-      }
-    }
-    return true;
-  });
-
   return (
     <div className="view-container">
-      {/* Banner de bienvenida adaptado al rol */}
+      {/* Banner clínico de bienvenida */}
       <section className="hero-banner">
-        <div>
+        <div className="hero-content">
           <span className="badge badge-role">
-            Sesión activa: {rolActivo === "doctora" ? "Doctora (Consulta y Clínica)" : "Secretaria (Recepción y Cobros)"}
+            {rolActivo === "doctora"
+              ? "Sesión activa · Doctora (Atención Clínica)"
+              : "Sesión activa · Secretaria (Recepción y Cobros)"}
           </span>
-          <h2>Sistema de Expedientes Clínicos Pediátricos</h2>
+          <h2>Panel del Consultorio Pediátrico</h2>
           <p>
-            Desde esta plataforma puedes agregar, consultar, editar o eliminar
-            expedientes de tutores, pacientes, consultas médicas, cirugías y
-            pagos sobre la colección <code>REGISTRO-PACIENTES</code>.
+            Administra de forma ágil, ordenada y segura los expedientes
+            familiares, fichas pediátricas, historial de consultas, recetas,
+            cirugías y reportes clínicos del consultorio.
           </p>
         </div>
         <div className="hero-actions">
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn btn-hero-primary"
             onClick={() => onNavigate("tutores")}
           >
-            + Nuevo Expediente
+            <IconPlus size={16} />
+            Nuevo Expediente
           </button>
           <button
             type="button"
             className="btn btn-outline-light"
             onClick={() => onNavigate("consultas")}
           >
-            + Registrar Consulta
+            <IconStethoscope size={16} />
+            Registrar Consulta
           </button>
         </div>
       </section>
 
-      {/* Estado de carga / error del resumen inicial y GET /health */}
+      {/* Estado de carga / error / indicadores */}
       {cargando ? (
-        <LoadingState mensaje="Verificando estado del servidor (GET /health) y resumen general..." />
+        <LoadingState mensaje="Obteniendo indicadores generales del consultorio..." />
       ) : error ? (
         <ErrorState mensaje={error} onRetry={cargarInicio} />
       ) : (
         <>
           <section className="kpi-grid" aria-label="Indicadores generales">
             <div className="kpi-card">
-              <span className="kpi-label">Estado API (GET /health)</span>
+              <div className="kpi-top">
+                <span className="kpi-label">Estado del Servicio</span>
+                <span className="kpi-icon kpi-icon-emerald">
+                  <IconShield size={18} />
+                </span>
+              </div>
               <strong className="kpi-value text-success">
-                {salud?.status === "ok" ? "Operativo (OK)" : "Sin conexión"}
+                {salud?.status === "ok" ? "Operativo" : "Sin conexión"}
               </strong>
-              <small>
-                Base: {salud?.database} · Colección: {salud?.collection}
+              <small className="kpi-caption">
+                Expedientes clínicos disponibles
               </small>
             </div>
+
             <div className="kpi-card">
-              <span className="kpi-label">Tutores Registrados</span>
-              <strong className="kpi-value">{resumen?.total_tutores ?? 0}</strong>
-              <small>Expedientes familiares activos</small>
-            </div>
-            <div className="kpi-card">
-              <span className="kpi-label">Pacientes Pediátricos</span>
-              <strong className="kpi-value">{resumen?.total_pacientes ?? 0}</strong>
-              <small>
-                Edad prom: {resumen?.edad_promedio ?? 0} años ({resumen?.pacientes_femeninos ?? 0} F /{" "}
-                {resumen?.pacientes_masculinos ?? 0} M)
-              </small>
-            </div>
-            <div className="kpi-card">
-              <span className="kpi-label">Actividad Clínica</span>
+              <div className="kpi-top">
+                <span className="kpi-label">Tutores Registrados</span>
+                <span className="kpi-icon kpi-icon-teal">
+                  <IconUsers size={18} />
+                </span>
+              </div>
               <strong className="kpi-value">
-                {(resumen?.total_consultas ?? 0) + (resumen?.total_cirugias ?? 0)}
+                {resumen?.total_tutores ?? 0}
               </strong>
-              <small>
-                {resumen?.total_consultas ?? 0} consultas y {resumen?.total_cirugias ?? 0} cirugías
+              <small className="kpi-caption">
+                Expedientes familiares activos
+              </small>
+            </div>
+
+            <div className="kpi-card">
+              <div className="kpi-top">
+                <span className="kpi-label">Pacientes Pediátricos</span>
+                <span className="kpi-icon kpi-icon-sky">
+                  <IconBaby size={18} />
+                </span>
+              </div>
+              <strong className="kpi-value">
+                {resumen?.total_pacientes ?? 0}
+              </strong>
+              <small className="kpi-caption">
+                Edad prom. {resumen?.edad_promedio ?? 0} años ·{" "}
+                {resumen?.pacientes_femeninos ?? 0} F /{" "}
+                {resumen?.pacientes_masculinos ?? 0} M
+              </small>
+            </div>
+
+            <div className="kpi-card">
+              <div className="kpi-top">
+                <span className="kpi-label">Actividad Clínica</span>
+                <span className="kpi-icon kpi-icon-indigo">
+                  <IconActivity size={18} />
+                </span>
+              </div>
+              <strong className="kpi-value">
+                {(resumen?.total_consultas ?? 0) +
+                  (resumen?.total_cirugias ?? 0)}
+              </strong>
+              <small className="kpi-caption">
+                {resumen?.total_consultas ?? 0} consultas y{" "}
+                {resumen?.total_cirugias ?? 0} cirugías
               </small>
             </div>
           </section>
 
-          {/* Gráfica de serie de tiempo (Regla 7) */}
           <TimeSeriesChart
             titulo="Evolución de Ingresos Clínicos por Fecha"
-            subtitulo="Serie de tiempo calculada a partir de las fechas (AAAA-MM-DD) de consultas y cirugías registradas"
+            subtitulo="Ingresos registrados en consultas médicas y procedimientos quirúrgicos"
             puntos={serieConsultas}
             prefijoValor="$"
-            color="#0284c7"
+            color="#0f766e"
           />
         </>
       )}
 
-      {/* Opciones de lo que se puede hacer en el proyecto */}
+      {/* Módulos del consultorio */}
       <section className="section-block">
         <div className="section-header">
           <div>
-            <h3>¿Qué deseas hacer hoy en el consultorio?</h3>
+            <h3>Módulos del Consultorio</h3>
             <p className="text-muted">
-              Selecciona un módulo para ver su lista con filtros, consultar el
-              detalle o abrir los formularios de creación y edición.
+              Selecciona el área de trabajo para consultar expedientes, aplicar
+              filtros o registrar nueva información clínica.
             </p>
           </div>
         </div>
 
         <div className="module-cards-grid">
-          {opcionesProyecto.map((op) => (
-            <article key={op.id} className="card module-card">
-              <div className="module-card-top">
-                <span className="badge badge-neutral">{op.rolSugerido}</span>
-                <h4>{op.titulo}</h4>
-                <p>{op.descripcion}</p>
-              </div>
-              <div className="module-card-footer">
-                <code className="route-hint">{op.rutas}</code>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-block"
-                  onClick={() => onNavigate(op.id)}
-                >
-                  {op.accion}
-                </button>
-              </div>
-            </article>
-          ))}
+          {opcionesProyecto.map(
+            ({ id, titulo, rolSugerido, descripcion, accion, Icono, tono }) => (
+              <article key={id} className="card module-card">
+                <div className="module-card-top">
+                  <div className="module-card-head">
+                    <span className={`module-icon module-icon-${tono}`}>
+                      <Icono size={20} />
+                    </span>
+                    <span className="badge badge-neutral">{rolSugerido}</span>
+                  </div>
+                  <h4>{titulo}</h4>
+                  <p>{descripcion}</p>
+                </div>
+                <div className="module-card-footer">
+                  <button
+                    type="button"
+                    className="btn btn-soft-primary btn-block"
+                    onClick={() => onNavigate(id)}
+                  >
+                    <span>{accion}</span>
+                    <IconArrowRight size={15} />
+                  </button>
+                </div>
+              </article>
+            )
+          )}
         </div>
-      </section>
-
-      {/* Tabla con filtros de todas las rutas del API (Regla 7: tablas con filtros) */}
-      <section className="card">
-        <div className="card-header">
-          <div>
-            <h3>Mapa de Rutas del API REST Consumidas</h3>
-            <p className="text-muted">
-              Lista oficial de endpoints del backend (verbo, ruta y propósito)
-              disponibles en esta aplicación web.
-            </p>
-          </div>
-        </div>
-
-        <div className="filters-bar">
-          <div className="filter-group">
-            <label htmlFor="filtro-grupo-ruta">Grupo</label>
-            <select
-              id="filtro-grupo-ruta"
-              value={filtroGrupo}
-              onChange={(e) => setFiltroGrupo(e.target.value)}
-            >
-              <option value="">Todos los grupos</option>
-              <option value="Salud">Salud</option>
-              <option value="Tutores">Tutores</option>
-              <option value="Pacientes">Pacientes</option>
-              <option value="Consultas">Consultas</option>
-              <option value="Cirugías">Cirugías</option>
-              <option value="Análisis">Análisis</option>
-            </select>
-          </div>
-
-          <div className="filter-group">
-            <label htmlFor="filtro-verbo-ruta">Verbo HTTP</label>
-            <select
-              id="filtro-verbo-ruta"
-              value={filtroVerbo}
-              onChange={(e) => setFiltroVerbo(e.target.value)}
-            >
-              <option value="">Todos</option>
-              <option value="GET">GET</option>
-              <option value="POST">POST</option>
-              <option value="PUT">PUT</option>
-              <option value="PATCH">PATCH</option>
-              <option value="DELETE">DELETE</option>
-            </select>
-          </div>
-
-          <div className="filter-group filter-grow">
-            <label htmlFor="filtro-texto-ruta">Buscar en ruta o descripción</label>
-            <input
-              id="filtro-texto-ruta"
-              type="text"
-              placeholder="Ej. /pacientes, cirugias, ingresos..."
-              value={filtroTextoRuta}
-              onChange={(e) => setFiltroTextoRuta(e.target.value)}
-            />
-          </div>
-        </div>
-
-        {rutasFiltradas.length === 0 ? (
-          <EmptyState
-            titulo="No hay rutas que coincidan"
-            mensaje="Prueba cambiando el filtro de verbo HTTP o el texto de búsqueda."
-            accionTexto="Limpiar filtros"
-            onAccion={() => {
-              setFiltroGrupo("");
-              setFiltroVerbo("");
-              setFiltroTextoRuta("");
-            }}
-          />
-        ) : (
-          <div className="table-responsive">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Grupo</th>
-                  <th>Verbo</th>
-                  <th>Ruta</th>
-                  <th>¿Qué hace?</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rutasFiltradas.map((item, idx) => (
-                  <tr key={`${item.verbo}-${item.ruta}-${idx}`}>
-                    <td>
-                      <span className="badge badge-neutral">{item.grupo}</span>
-                    </td>
-                    <td>
-                      <span className={`method-badge method-${item.verbo.toLowerCase()}`}>
-                        {item.verbo}
-                      </span>
-                    </td>
-                    <td>
-                      <code>{item.ruta}</code>
-                    </td>
-                    <td>{item.descripcion}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
       </section>
     </div>
   );

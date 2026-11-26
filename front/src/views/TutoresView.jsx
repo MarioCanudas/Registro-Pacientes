@@ -12,15 +12,14 @@ import {
   ErrorState,
   LoadingState,
 } from "../components/StatusViews";
+import { IconCheck, IconPlus, IconSearch } from "../components/Icons";
 
 export default function TutoresView({ onSelectPaciente }) {
-  // Estados de la lista GET /api/v1/tutores
   const [lista, setLista] = useState([]);
   const [total, setTotal] = useState(0);
   const [cargandoLista, setCargandoLista] = useState(true);
   const [errorLista, setErrorLista] = useState(null);
 
-  // Filtros de GET /api/v1/tutores
   const [filtros, setFiltros] = useState({
     tutor: "",
     genero: "",
@@ -31,19 +30,16 @@ export default function TutoresView({ onSelectPaciente }) {
     limit: 20,
   });
 
-  // Estado del detalle GET /api/v1/tutores/{id_tutor}
   const [detalleTutor, setDetalleTutor] = useState(null);
   const [cargandoDetalle, setCargandoDetalle] = useState(false);
   const [errorDetalle, setErrorDetalle] = useState(null);
   const [idBusquedaDirecta, setIdBusquedaDirecta] = useState("");
 
-  // Estado de edición PATCH / PUT sobre el tutor seleccionado
   const [nuevoNombreTutor, setNuevoNombreTutor] = useState("");
   const [guardandoEdicion, setGuardandoEdicion] = useState(false);
   const [mensajeAccion, setMensajeAccion] = useState(null);
   const [errorAccion, setErrorAccion] = useState(null);
 
-  // Estado del formulario POST /api/v1/tutores
   const [mostrarFormCrear, setMostrarFormCrear] = useState(false);
   const [creando, setCreando] = useState(false);
   const [errorCrear, setErrorCrear] = useState(null);
@@ -115,7 +111,7 @@ export default function TutoresView({ onSelectPaciente }) {
       });
       setDetalleTutor(actualizado);
       setMensajeAccion(
-        `Tutor #${actualizado.id_tutor} actualizado correctamente (PATCH).`
+        `Nombre del tutor #${actualizado.id_tutor} actualizado correctamente.`
       );
       await cargarExpedientes();
     } catch (err) {
@@ -139,7 +135,7 @@ export default function TutoresView({ onSelectPaciente }) {
       const reemplazado = await reemplazarTutor(detalleTutor.id_tutor, payload);
       setDetalleTutor(reemplazado);
       setMensajeAccion(
-        `Expediente #${reemplazado.id_tutor} reemplazado íntegramente (PUT).`
+        `Expediente #${reemplazado.id_tutor} actualizado íntegramente.`
       );
       await cargarExpedientes();
     } catch (err) {
@@ -158,7 +154,7 @@ export default function TutoresView({ onSelectPaciente }) {
       if (detalleTutor?.id_tutor === idTutor) {
         setDetalleTutor(null);
       }
-      setMensajeAccion(`Expediente con id_tutor=${idTutor} eliminado (DELETE).`);
+      setMensajeAccion(`Expediente #${idTutor} eliminado correctamente.`);
       await cargarExpedientes();
     } catch (err) {
       setErrorAccion(err.message);
@@ -222,9 +218,7 @@ export default function TutoresView({ onSelectPaciente }) {
       setMostrarFormCrear(false);
       setDetalleTutor(creado);
       setNuevoNombreTutor(creado.tutor);
-      setMensajeAccion(
-        `Expediente #${creado.id_tutor} creado exitosamente (POST 201).`
-      );
+      setMensajeAccion(`Expediente #${creado.id_tutor} creado exitosamente.`);
       setFormNuevo((prev) => ({
         ...prev,
         id_tutor: "",
@@ -260,8 +254,8 @@ export default function TutoresView({ onSelectPaciente }) {
         <div>
           <h2>Expedientes de Tutores</h2>
           <p className="text-muted">
-            Administración de documentos raíz en <code>REGISTRO-PACIENTES</code>{" "}
-            (<code>/api/v1/tutores</code>).
+            Administración de expedientes familiares, tutores responsables y sus
+            pacientes a cargo.
           </p>
         </div>
         <button
@@ -269,16 +263,21 @@ export default function TutoresView({ onSelectPaciente }) {
           className="btn btn-primary"
           onClick={() => setMostrarFormCrear((v) => !v)}
         >
-          {mostrarFormCrear ? "Cerrar formulario" : "+ Nuevo Expediente (POST)"}
+          {!mostrarFormCrear && <IconPlus size={16} />}
+          {mostrarFormCrear ? "Cerrar formulario" : "Nuevo Expediente"}
         </button>
       </div>
 
       {mensajeAccion && (
         <div className="alert alert-success" role="status">
-          <span>{mensajeAccion}</span>
+          <div className="alert-content">
+            <IconCheck size={18} />
+            <span>{mensajeAccion}</span>
+          </div>
           <button
             type="button"
             className="btn-close"
+            aria-label="Cerrar notificación"
             onClick={() => setMensajeAccion(null)}
           >
             ×
@@ -292,15 +291,15 @@ export default function TutoresView({ onSelectPaciente }) {
         />
       )}
 
-      {/* FORMULARIO POST /api/v1/tutores */}
+      {/* Formulario de alta de expediente */}
       {mostrarFormCrear && (
         <section className="card form-card">
           <div className="card-header">
             <div>
-              <h3>Crear Nuevo Expediente de Tutor</h3>
+              <h3>Crear Nuevo Expediente Familiar</h3>
               <p className="text-muted">
-                <code>POST /api/v1/tutores</code> — Registra un tutor y al menos
-                su primer paciente (<code>minItems: 1</code>).
+                Registra los datos del tutor responsable junto con su primer
+                paciente pediátrico.
               </p>
             </div>
           </div>
@@ -310,7 +309,7 @@ export default function TutoresView({ onSelectPaciente }) {
           <form onSubmit={handleCrearTutor} className="form-grid">
             <div className="form-section-title">1. Datos del Tutor</div>
             <div className="form-field">
-              <label htmlFor="nuevo-id-tutor">ID del Tutor (id_tutor ≥ 1) *</label>
+              <label htmlFor="nuevo-id-tutor">Número de Tutor *</label>
               <input
                 id="nuevo-id-tutor"
                 type="number"
@@ -324,7 +323,9 @@ export default function TutoresView({ onSelectPaciente }) {
               />
             </div>
             <div className="form-field form-span-2">
-              <label htmlFor="nuevo-nombre-tutor">Nombre Completo del Tutor *</label>
+              <label htmlFor="nuevo-nombre-tutor">
+                Nombre Completo del Tutor *
+              </label>
               <input
                 id="nuevo-nombre-tutor"
                 type="text"
@@ -338,10 +339,10 @@ export default function TutoresView({ onSelectPaciente }) {
             </div>
 
             <div className="form-section-title">
-              2. Datos del Primer Paciente (Obligatorio por esquema)
+              2. Datos del Primer Paciente
             </div>
             <div className="form-field">
-              <label htmlFor="nuevo-id-pac">ID Paciente (id_paciente ≥ 1) *</label>
+              <label htmlFor="nuevo-id-pac">Número de Paciente *</label>
               <input
                 id="nuevo-id-pac"
                 type="number"
@@ -371,7 +372,7 @@ export default function TutoresView({ onSelectPaciente }) {
               />
             </div>
             <div className="form-field">
-              <label htmlFor="nuevo-fnac">Fecha Nacimiento (AAAA-MM-DD) *</label>
+              <label htmlFor="nuevo-fnac">Fecha de Nacimiento *</label>
               <input
                 id="nuevo-fnac"
                 type="date"
@@ -386,7 +387,7 @@ export default function TutoresView({ onSelectPaciente }) {
               />
             </div>
             <div className="form-field">
-              <label htmlFor="nuevo-edad">Edad (0 a 120) *</label>
+              <label htmlFor="nuevo-edad">Edad (años) *</label>
               <input
                 id="nuevo-edad"
                 type="number"
@@ -432,7 +433,7 @@ export default function TutoresView({ onSelectPaciente }) {
             {formNuevo.incluir_consulta_inicial && (
               <>
                 <div className="form-field">
-                  <label htmlFor="nuevo-fcon">Fecha Consulta (AAAA-MM-DD) *</label>
+                  <label htmlFor="nuevo-fcon">Fecha de Consulta *</label>
                   <input
                     id="nuevo-fcon"
                     type="date"
@@ -496,7 +497,7 @@ export default function TutoresView({ onSelectPaciente }) {
                   />
                 </div>
                 <div className="form-field">
-                  <label htmlFor="nuevo-notas">Notas (opcional)</label>
+                  <label htmlFor="nuevo-notas">Notas Médicas (opcional)</label>
                   <input
                     id="nuevo-notas"
                     type="text"
@@ -507,7 +508,7 @@ export default function TutoresView({ onSelectPaciente }) {
                   />
                 </div>
                 <div className="form-field">
-                  <label htmlFor="nuevo-cant">Pago: Cantidad (&gt; 0) *</label>
+                  <label htmlFor="nuevo-cant">Monto del Pago *</label>
                   <input
                     id="nuevo-cant"
                     type="number"
@@ -532,9 +533,9 @@ export default function TutoresView({ onSelectPaciente }) {
                       setFormNuevo({ ...formNuevo, forma_pago: e.target.value })
                     }
                   >
-                    <option value="efectivo">efectivo</option>
-                    <option value="tarjeta">tarjeta</option>
-                    <option value="transferencia">transferencia</option>
+                    <option value="efectivo">Efectivo</option>
+                    <option value="tarjeta">Tarjeta</option>
+                    <option value="transferencia">Transferencia</option>
                   </select>
                 </div>
                 <div className="form-field">
@@ -551,8 +552,8 @@ export default function TutoresView({ onSelectPaciente }) {
                     }
                   />
                 </div>
-                <div className="form-field">
-                  <label className="checkbox-inline" style={{ marginTop: "1.6rem" }}>
+                <div className="form-field form-checkbox-align">
+                  <label className="checkbox-inline">
                     <input
                       type="checkbox"
                       checked={formNuevo.factura}
@@ -575,7 +576,7 @@ export default function TutoresView({ onSelectPaciente }) {
                 className="btn btn-primary"
                 disabled={creando}
               >
-                {creando ? "Guardando expediente..." : "Guardar Expediente (POST)"}
+                {creando ? "Guardando expediente..." : "Guardar Expediente"}
               </button>
               <button
                 type="button"
@@ -589,21 +590,20 @@ export default function TutoresView({ onSelectPaciente }) {
         </section>
       )}
 
-      {/* LISTA Y FILTROS GET /api/v1/tutores */}
+      {/* Lista y filtros */}
       <section className="card">
         <div className="card-header">
           <div>
-            <h3>Lista de Expedientes de Tutores</h3>
+            <h3>Directorio de Expedientes</h3>
             <p className="text-muted">
-              <code>GET /api/v1/tutores</code> — Total encontrados:{" "}
-              <strong>{total}</strong>
+              Total encontrados: <strong>{total}</strong>
             </p>
           </div>
           <div className="direct-lookup">
             <input
               type="number"
               min="1"
-              placeholder="Buscar id_tutor..."
+              placeholder="Buscar por No. tutor..."
               value={idBusquedaDirecta}
               onChange={(e) => setIdBusquedaDirecta(e.target.value)}
             />
@@ -612,7 +612,8 @@ export default function TutoresView({ onSelectPaciente }) {
               className="btn btn-outline"
               onClick={() => verDetalleTutor(idBusquedaDirecta)}
             >
-              Consultar ID
+              <IconSearch size={15} />
+              Consultar
             </button>
           </div>
         </div>
@@ -646,8 +647,8 @@ export default function TutoresView({ onSelectPaciente }) {
               }
             >
               <option value="">Todos</option>
-              <option value="M">M</option>
-              <option value="F">F</option>
+              <option value="M">Masculino (M)</option>
+              <option value="F">Femenino (F)</option>
             </select>
           </div>
           <div className="filter-group">
@@ -703,7 +704,7 @@ export default function TutoresView({ onSelectPaciente }) {
         </form>
 
         {cargandoLista ? (
-          <LoadingState mensaje="Consultando expedientes en GET /api/v1/tutores..." />
+          <LoadingState mensaje="Cargando expedientes de tutores..." />
         ) : errorLista ? (
           <ErrorState
             mensaje={errorLista}
@@ -711,7 +712,7 @@ export default function TutoresView({ onSelectPaciente }) {
           />
         ) : lista.length === 0 ? (
           <EmptyState
-            titulo="Lista de tutores vacía"
+            titulo="Sin expedientes para mostrar"
             mensaje="No hay expedientes que coincidan con los filtros aplicados."
             accionTexto="Restablecer filtros"
             onAccion={limpiarFiltros}
@@ -721,11 +722,11 @@ export default function TutoresView({ onSelectPaciente }) {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>ID Tutor</th>
+                  <th>Expediente</th>
                   <th>Nombre del Tutor</th>
                   <th>Pacientes a Cargo</th>
-                  <th>Total Consultas</th>
-                  <th>Total Cirugías</th>
+                  <th>Consultas</th>
+                  <th>Cirugías</th>
                   <th>Acciones</th>
                 </tr>
               </thead>
@@ -742,19 +743,22 @@ export default function TutoresView({ onSelectPaciente }) {
                   return (
                     <tr key={exp.id_tutor}>
                       <td>
-                        <strong>#{exp.id_tutor}</strong>
+                        <span className="id-chip">#{exp.id_tutor}</span>
                       </td>
-                      <td>{exp.tutor}</td>
+                      <td className="cell-strong">{exp.tutor}</td>
                       <td>
-                        {(exp.pacientes || []).map((p) => (
-                          <span
-                            key={p.id_paciente}
-                            className="badge badge-neutral"
-                            style={{ marginRight: "0.35rem" }}
-                          >
-                            #{p.id_paciente} {p.nombre} ({p.edad}a, {p.genero})
-                          </span>
-                        ))}
+                        <div className="badge-list">
+                          {(exp.pacientes || []).map((p) => (
+                            <span
+                              key={p.id_paciente}
+                              className={`badge ${
+                                p.genero === "F" ? "badge-rose" : "badge-sky"
+                              }`}
+                            >
+                              #{p.id_paciente} {p.nombre} ({p.edad}a)
+                            </span>
+                          ))}
+                        </div>
                       </td>
                       <td>{numConsultas}</td>
                       <td>{numCirugias}</td>
@@ -762,7 +766,7 @@ export default function TutoresView({ onSelectPaciente }) {
                         <div className="row-actions">
                           <button
                             type="button"
-                            className="btn btn-sm btn-primary"
+                            className="btn btn-sm btn-soft-primary"
                             onClick={() => verDetalleTutor(exp.id_tutor)}
                           >
                             Ver Detalle
@@ -785,7 +789,7 @@ export default function TutoresView({ onSelectPaciente }) {
         )}
       </section>
 
-      {/* DETALLE Y EDICIÓN GET / PATCH / PUT / DELETE /api/v1/tutores/{id_tutor} */}
+      {/* Detalle y edición del expediente */}
       {(cargandoDetalle || errorDetalle || detalleTutor) && (
         <section className="card detail-card">
           <div className="card-header">
@@ -795,7 +799,8 @@ export default function TutoresView({ onSelectPaciente }) {
                 {detalleTutor ? `#${detalleTutor.id_tutor}` : ""}
               </h3>
               <p className="text-muted">
-                <code>GET / PATCH / PUT / DELETE /api/v1/tutores/&#123;id_tutor&#125;</code>
+                Edita los datos del tutor o accede directamente al historial de
+                cada paciente.
               </p>
             </div>
             {detalleTutor && (
@@ -825,7 +830,7 @@ export default function TutoresView({ onSelectPaciente }) {
                 >
                   <div className="filter-group filter-grow">
                     <label htmlFor="edit-nombre-tutor">
-                      Nombre del Tutor (<code>id_tutor: {detalleTutor.id_tutor}</code>)
+                      Nombre del Tutor (Expediente #{detalleTutor.id_tutor})
                     </label>
                     <input
                       id="edit-nombre-tutor"
@@ -840,7 +845,7 @@ export default function TutoresView({ onSelectPaciente }) {
                     className="btn btn-primary"
                     disabled={guardandoEdicion}
                   >
-                    Guardar Nombre (PATCH)
+                    Guardar Nombre
                   </button>
                   <button
                     type="button"
@@ -848,7 +853,7 @@ export default function TutoresView({ onSelectPaciente }) {
                     disabled={guardandoEdicion}
                     onClick={handleReemplazarExpediente}
                   >
-                    Reemplazar Expediente (PUT)
+                    Guardar Expediente Completo
                   </button>
                   <button
                     type="button"
@@ -856,11 +861,11 @@ export default function TutoresView({ onSelectPaciente }) {
                     disabled={guardandoEdicion}
                     onClick={() => handleEliminarTutor(detalleTutor.id_tutor)}
                   >
-                    Eliminar Expediente (DELETE)
+                    Eliminar Expediente
                   </button>
                 </form>
 
-                <h4 style={{ marginTop: "1.25rem", marginBottom: "0.75rem" }}>
+                <h4 className="subsection-title">
                   Pacientes registrados en este expediente (
                   {(detalleTutor.pacientes || []).length})
                 </h4>
@@ -872,18 +877,25 @@ export default function TutoresView({ onSelectPaciente }) {
                         <strong>
                           #{pac.id_paciente} — {pac.nombre}
                         </strong>
-                        <span className="badge badge-info">
-                          {pac.edad} años · Género {pac.genero}
+                        <span
+                          className={`badge ${
+                            pac.genero === "F" ? "badge-rose" : "badge-sky"
+                          }`}
+                        >
+                          {pac.edad} {pac.edad === 1 ? "año" : "años"} ·{" "}
+                          {pac.genero === "F" ? "Femenino" : "Masculino"}
                         </span>
                       </div>
                       <p className="text-muted">
-                        Fecha de nacimiento: <strong>{pac.fecha_nacimiento}</strong>
+                        Fecha de nacimiento:{" "}
+                        <strong>{pac.fecha_nacimiento}</strong>
                       </p>
                       <p className="text-muted">
-                        Consultas: <strong>{(pac.consultas || []).length}</strong> ·
+                        Consultas:{" "}
+                        <strong>{(pac.consultas || []).length}</strong> ·
                         Cirugías: <strong>{(pac.cirugias || []).length}</strong>
                       </p>
-                      <div className="row-actions" style={{ marginTop: "0.75rem" }}>
+                      <div className="row-actions nested-actions">
                         <button
                           type="button"
                           className="btn btn-sm btn-outline"
